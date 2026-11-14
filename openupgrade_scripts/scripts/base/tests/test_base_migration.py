@@ -1,3 +1,5 @@
+import json
+
 from odoo.tests import TransactionCase, tagged
 
 from odoo.addons.openupgrade_framework import openupgrade_test
@@ -58,3 +60,34 @@ class TestBaseMigration(TransactionCase):
             self.env.ref("base.group_user_regular"),
             self.env.ref("base.user_admin").group_ids,
         )
+
+    def test_api_keys(self):
+        """
+        Test that a v19 global API key (scope NULL) still logs in over RPC, and
+        that both keys keep owner, expiry, index and hash
+        """
+        param = self.env["ir.config_parameter"].sudo()
+        expected = json.loads(param.get_str("openupgrade_test.base_api_key_rows"))
+        self.env.cr.execute(
+            """
+            SELECT name, id, user_id, scope, expiration_date::text, index, key
+            FROM res_users_apikeys WHERE name LIKE 'OU v19 % key'
+            """
+        )
+        rows = {row[0]: list(row[1:]) for row in self.env.cr.fetchall()}
+        global_row = expected["OU v19 global key"]
+        self.assertIsNone(global_row[2])
+        global_row[2] = "rpc"
+        self.assertEqual(rows["OU v19 global key"], global_row)
+        self.assertEqual(rows["OU v19 scoped key"], expected["OU v19 scoped key"])
+        user = self.env["res.users"].search([("login", "=", "test_user_v19")])
+        self.assertEqual(global_row[1], user.id)
+        auth_info = self.env["res.users"].authenticate(
+            {
+                "type": "password",
+                "login": "test_user_v19",
+                "password": param.get_str("openupgrade_test.base_api_key"),
+            },
+            {"interactive": False},
+        )
+        self.assertEqual(auth_info["uid"], user.id)
