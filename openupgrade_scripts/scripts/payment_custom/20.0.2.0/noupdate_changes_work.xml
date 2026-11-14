@@ -2,7 +2,12 @@
 <odoo>
   <!-- created by payment's v20 data during this upgrade; payment_custom's noupdate
        data is skipped on update, so its configuration is applied here -->
+  <!-- pay on invoice is a new payment option: the upgrade creates its data only and
+       leaves it archived, with its payment method inactive; it can be enabled from
+       the provider form. Unlike the install hook (setup_provider), the upgrade does
+       not activate its method or copy it to the other companies. -->
   <record id="payment.payment_provider_pay_on_invoice" model="payment.provider">
+    <field name="active" eval="False"/>
     <field name="code">custom</field>
     <field name="custom_mode">pay_on_invoice</field>
     <field name="done_msg" type="html">
