@@ -98,7 +98,14 @@ def _split_pairs(env, v20_xmlids):
             method_id INTEGER NOT NULL,
             provider_id INTEGER NOT NULL,
             linked BOOLEAN NOT NULL,
+            activate BOOLEAN NOT NULL DEFAULT FALSE,
             new_id INTEGER,
+            PRIMARY KEY (method_id, provider_id)
+        );
+        CREATE TABLE openupgrade_payment_method_merged (
+            method_id INTEGER NOT NULL,
+            provider_id INTEGER NOT NULL,
+            kept_id INTEGER NOT NULL,
             PRIMARY KEY (method_id, provider_id)
         )
         """,
@@ -147,9 +154,13 @@ def _split_pairs(env, v20_xmlids):
         cr,
         """
         INSERT INTO openupgrade_payment_method_split (method_id, provider_id, linked)
-        SELECT pm.primary_payment_method_id, s.provider_id, bool_or(s.linked)
+        SELECT coalesce(mg.kept_id, pm.primary_payment_method_id), s.provider_id,
+            bool_or(s.linked)
         FROM openupgrade_payment_method_split s
         JOIN payment_method pm ON pm.id = s.method_id
+        LEFT JOIN openupgrade_payment_method_merged mg
+            ON mg.method_id = pm.primary_payment_method_id
+            AND mg.provider_id = s.provider_id
         WHERE pm.primary_payment_method_id IS NOT NULL
         GROUP BY 1, 2
         ON CONFLICT (method_id, provider_id) DO UPDATE
@@ -162,12 +173,16 @@ def _split_pairs(env, v20_xmlids):
         INSERT INTO openupgrade_payment_method_split (method_id, provider_id, linked)
         SELECT brand.id, s.provider_id, bool_or(s.linked)
         FROM openupgrade_payment_method_split s
-        JOIN payment_method brand ON brand.primary_payment_method_id = s.method_id
+        JOIN payment_method brand ON brand.primary_payment_method_id IS NOT NULL
+        LEFT JOIN openupgrade_payment_method_merged mg
+            ON mg.method_id = brand.primary_payment_method_id
+            AND mg.provider_id = s.provider_id
         JOIN payment_provider p ON p.id = s.provider_id
-        WHERE s.linked AND (
-            brand.active OR (p.code, brand.code) IN %s
-            OR NOT {_STANDARD.format("brand")}
-        )
+        WHERE coalesce(mg.kept_id, brand.primary_payment_method_id) = s.method_id
+            AND s.linked AND (
+                brand.active OR (p.code, brand.code) IN %s
+                OR NOT {_STANDARD.format("brand")}
+            )
         GROUP BY 1, 2
         ON CONFLICT (method_id, provider_id) DO UPDATE
         SET linked = openupgrade_payment_method_split.linked OR EXCLUDED.linked
@@ -199,8 +214,10 @@ def _external_references(env):
 
 def _referenced_elsewhere(env, references):
     """
-    A method referenced from a table outside payment is kept on its lowest linked
-    provider, so deleting it can't cascade or clear the reference.
+    A method referenced from a table outside payment is kept, so deleting it can't
+    cascade or clear the reference: on its lowest linked provider, or, if no provider
+    offered it, archived (as it was not offered) on a fallback provider: its primary
+    method's, else the lowest installed or module-less one without that code yet.
     """
     for table, column in references:
         openupgrade.logged_query(
@@ -218,6 +235,77 @@ def _referenced_elsewhere(env, references):
             ON CONFLICT DO NOTHING
             """,
         )
+        openupgrade.logged_query(
+            env.cr,
+            f"""
+            INSERT INTO openupgrade_payment_method_split
+                (method_id, provider_id, linked)
+            SELECT pm.id, coalesce(
+                (SELECT min(s.provider_id) FROM openupgrade_payment_method_split s
+                 WHERE s.method_id = pm.primary_payment_method_id),
+                (SELECT min(p.id) FROM payment_provider p
+                 LEFT JOIN ir_module_module m ON m.id = p.module_id
+                 WHERE (m.id IS NULL OR m.state IN ('installed', 'to upgrade'))
+                    AND NOT EXISTS (
+                        SELECT 1 FROM openupgrade_payment_method_split s
+                        JOIN payment_method other ON other.id = s.method_id
+                        WHERE s.provider_id = p.id AND other.code = pm.code
+                    )),
+                (SELECT min(id) FROM payment_provider)
+            ), FALSE
+            FROM payment_method pm
+            WHERE pm.id IN (SELECT "{column}" FROM {table})
+                AND pm.id NOT IN (
+                    SELECT method_id FROM openupgrade_payment_method_split
+                )
+            ON CONFLICT DO NOTHING
+            """,
+        )
+
+
+def _unique_partners(cr, table, column):
+    """For each unique index of table that contains column, its other columns"""
+    cr.execute(
+        """
+        SELECT array_agg(a.attname::text ORDER BY a.attnum)
+        FROM pg_index i
+        JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY(i.indkey)
+        WHERE i.indrelid = %s::regclass AND i.indisunique
+        GROUP BY i.indexrelid
+        """,
+        (table,),
+    )
+    return [
+        [c for c in cols if c != column] for (cols,) in cr.fetchall() if column in cols
+    ]
+
+
+def _move_references(env, references, method_id, kept_id):
+    """
+    Point the outside references of method_id at kept_id. A row that would then
+    duplicate another one under a unique index (e.g. a many2many relation row of a
+    record that holds both methods) is deleted first.
+    """
+    cr = env.cr
+    args = {"m": method_id, "k": kept_id}
+    for table, column in references:
+        for others in _unique_partners(cr, table, column):
+            same = "".join(f' AND b."{o}" = a."{o}"' for o in others)
+            openupgrade.logged_query(
+                cr,
+                f"""
+                DELETE FROM {table} a
+                WHERE a."{column}" = %(m)s AND EXISTS (
+                    SELECT 1 FROM {table} b WHERE b."{column}" = %(k)s{same}
+                )
+                """,
+                args,
+            )
+        openupgrade.logged_query(
+            cr,
+            f'UPDATE {table} SET "{column}" = %(k)s WHERE "{column}" = %(m)s',
+            args,
+        )
 
 
 def _deduplicate_codes(env, references):
@@ -225,15 +313,20 @@ def _deduplicate_codes(env, references):
     v19 allowed two methods with one code (a duplicated method) on a provider; v20
     has UNIQUE(provider_id, code). Keep one per provider and code (data before hand
     made, active before archived, lowest id), and move that provider's tokens and
-    transactions of the others to it. A method merged on all of its providers
-    hands its brands, xmlids and outside references to the method it was merged
-    into, and is deleted in post-migration.
+    transactions of the others to it. The kept row of a provider is active if any
+    row merged into it was. Each merge is recorded per provider in
+    openupgrade_payment_method_merged, so the brands of a merged method follow, per
+    provider, the method it was merged into there. A method merged on all of its
+    providers hands its xmlids and outside references to the method it was merged
+    into (if that differs per provider: to the one on its lowest provider, with a
+    warning), and is deleted in post-migration.
     """
     cr = env.cr
     cr.execute(
         """
-        SELECT provider_id, method_id, kept_id, linked FROM (
+        SELECT provider_id, method_id, kept_id, linked, active FROM (
             SELECT s.provider_id, s.method_id, s.linked,
+                s.activate OR coalesce(pm.active, FALSE) AS active,
                 first_value(s.method_id) OVER (
                     PARTITION BY s.provider_id, pm.code
                     ORDER BY EXISTS (
@@ -249,10 +342,11 @@ def _deduplicate_codes(env, references):
         ORDER BY method_id, provider_id
         """
     )
-    merged_into = {}
-    for provider_id, method_id, kept_id, linked in cr.fetchall():
-        merged_into.setdefault(method_id, kept_id)
+    merged = set()
+    for provider_id, method_id, kept_id, linked, active in cr.fetchall():
+        merged.add(method_id)
         args = {"p": provider_id, "m": method_id, "k": kept_id, "l": linked}
+        args["a"] = active
         for table in ("payment_token", "payment_transaction"):
             openupgrade.logged_query(
                 cr,
@@ -265,37 +359,62 @@ def _deduplicate_codes(env, references):
         openupgrade.logged_query(
             cr,
             """
-            UPDATE openupgrade_payment_method_split SET linked = linked OR %(l)s
+            UPDATE openupgrade_payment_method_split
+            SET linked = linked OR %(l)s, activate = activate OR %(a)s
             WHERE method_id = %(k)s AND provider_id = %(p)s;
             DELETE FROM openupgrade_payment_method_split
-            WHERE method_id = %(m)s AND provider_id = %(p)s
+            WHERE method_id = %(m)s AND provider_id = %(p)s;
+            UPDATE openupgrade_payment_method_merged SET kept_id = %(k)s
+            WHERE kept_id = %(m)s AND provider_id = %(p)s;
+            INSERT INTO openupgrade_payment_method_merged
+                (method_id, provider_id, kept_id)
+            VALUES (%(m)s, %(p)s, %(k)s)
+            ON CONFLICT (method_id, provider_id) DO UPDATE SET kept_id = %(k)s
             """,
             args,
         )
-    for method_id, kept_id in merged_into.items():
+    for method_id in sorted(merged):
         cr.execute(
             "SELECT 1 FROM openupgrade_payment_method_split WHERE method_id = %s",
             (method_id,),
         )
         if cr.fetchone():
             continue
-        args = {"m": method_id, "k": kept_id}
+        cr.execute(
+            """
+            SELECT kept_id FROM openupgrade_payment_method_merged
+            WHERE method_id = %s ORDER BY provider_id
+            """,
+            (method_id,),
+        )
+        kept_ids = [k for (k,) in cr.fetchall()]
+        kept_id = kept_ids[0]
+        if len(set(kept_ids)) == 1:
+            openupgrade.logged_query(
+                cr,
+                """
+                UPDATE payment_method SET primary_payment_method_id = %s
+                WHERE primary_payment_method_id = %s
+                """,
+                (kept_id, method_id),
+            )
+        else:
+            _logger.warning(
+                "Payment method %s was merged into %s on different providers; its "
+                "external ids and outside references go to %s",
+                method_id,
+                sorted(set(kept_ids)),
+                kept_id,
+            )
         openupgrade.logged_query(
             cr,
             """
-            UPDATE payment_method SET primary_payment_method_id = %(k)s
-            WHERE primary_payment_method_id = %(m)s;
-            UPDATE ir_model_data SET res_id = %(k)s
-            WHERE model = 'payment.method' AND res_id = %(m)s
+            UPDATE ir_model_data SET res_id = %s
+            WHERE model = 'payment.method' AND res_id = %s
             """,
-            args,
+            (kept_id, method_id),
         )
-        for table, column in references:
-            openupgrade.logged_query(
-                cr,
-                f'UPDATE {table} SET "{column}" = %(k)s WHERE "{column}" = %(m)s',
-                args,
-            )
+        _move_references(env, references, method_id, kept_id)
 
 
 def _v20_provider_codes(env, v20_xmlids):
@@ -385,7 +504,8 @@ def _copy_rows(env):
     """
     Insert the non-keeper rows as copies of their v19 row, with the copied image
     attachments and country/currency links, as v20's payment.provider.copy() does.
-    Brand copies point at their primary's row for the same provider.
+    Brands point at their primary's row for the same provider, or at the row their
+    primary was merged into there.
     """
     cr = env.cr
     cols = _columns(cr, "payment_method", {"id", "provider_id"})
@@ -417,7 +537,12 @@ def _copy_rows(env):
         SET primary_payment_method_id = sp.new_id
         FROM openupgrade_payment_method_split sb, openupgrade_payment_method_split sp
         WHERE sb.new_id = brand.id
-            AND sp.method_id = brand.primary_payment_method_id
+            AND sp.method_id = coalesce(
+                (SELECT mg.kept_id FROM openupgrade_payment_method_merged mg
+                 WHERE mg.method_id = brand.primary_payment_method_id
+                    AND mg.provider_id = brand.provider_id),
+                brand.primary_payment_method_id
+            )
             AND sp.provider_id = brand.provider_id
             AND sp.new_id <> brand.primary_payment_method_id
         """,
@@ -451,6 +576,19 @@ def _copy_rows(env):
         JOIN ir_attachment a ON a.res_model = 'payment.method'
             AND a.res_id = s.method_id
         WHERE s.new_id <> s.method_id
+        """,
+    )
+
+
+def _activate_merged(env):
+    """A kept row is active if a duplicate merged into it on its provider was"""
+    openupgrade.logged_query(
+        env.cr,
+        """
+        UPDATE payment_method pm
+        SET active = TRUE
+        FROM openupgrade_payment_method_split s
+        WHERE s.new_id = pm.id AND s.activate AND NOT coalesce(pm.active, FALSE)
         """,
     )
 
@@ -678,10 +816,12 @@ def _payment_method_provider_id(env):
     _split_pairs(env, v20_xmlids)
     _choose_keepers(env, v20_xmlids)
     _copy_rows(env)
+    _activate_merged(env)
     _archive_unlinked(env)
     _repoint_references(env)
     _obsolete_rows(env)
     _method_xmlids(env, v20_xmlids)
+    openupgrade.logged_query(env.cr, "DROP TABLE openupgrade_payment_method_merged")
 
 
 @openupgrade.migrate()
