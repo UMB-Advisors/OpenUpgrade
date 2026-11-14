@@ -1,0 +1,7 @@
+---Models in module 'resource_mail'---
+---Fields in module 'resource_mail'---
+resource_mail / resource.resource        / color (integer)               : module is now 'resource' ('resource_mail')
+
+# NOTHING TO DO: column and values stay, resource_mail depends on resource
+
+---XML records in module 'resource_mail'---
