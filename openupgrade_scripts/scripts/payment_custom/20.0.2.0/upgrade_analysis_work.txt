@@ -1,0 +1,26 @@
+---Models in module 'payment_custom'---
+---Fields in module 'payment_custom'---
+payment_custom / payment.provider         / custom_mode (selection)       : selection_keys added: [pay_on_invoice] (most likely nothing to do)
+
+# DONE: the new pay on invoice provider is configured from noupdate_changes_work.xml
+
+payment_custom / payment.provider         / partner_bank_id (many2one)    : NEW relation: res.partner.bank, hasdefault: compute
+
+# NOTHING TO DO: the ORM computes it (the company's first bank account); the v19
+# generated wire transfer pending_msg, which listed the accounts, is replaced with the
+# v20 message in post-migration
+
+---XML records in module 'payment_custom'---
+NEW ir.ui.view: payment_custom.custom_payment_transfer_details
+NEW ir.ui.view: payment_custom.payment_provider_kanban
+
+# NOTHING TO DO
+
+DEL ir.ui.view: payment_custom.redirect_form
+
+# DONE: post-migration points every provider using it at payment.generic_redirect_form,
+# so it can be deleted
+
+NEW payment.method: payment_custom.payment_method_pay_on_invoice (noupdate)
+
+# NOTHING TO DO: created from the v20 data
