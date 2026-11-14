@@ -1,6 +1,7 @@
 # Copyright Odoo Community Association (OCA)
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
+import functools
 import html
 import logging
 import re
@@ -20,14 +21,22 @@ _social_names = [
     "twitter",
     "youtube",
 ]
-_social_route = re.compile(rf"/website/social/({'|'.join(_social_names)})\b")
+# the whole attribute value: the route, optionally with a query or fragment, which the
+# v19 route dropped when it redirected; absolute urls and longer paths are left alone
+_social_href = re.compile(
+    r"""(?<![\w-])href=(["'])/website/social/("""
+    + "|".join(_social_names)
+    + r""")/?(?:[?#][^"'<>]*)?\1"""
+)
 
 
 def _website_page_publication(env):
     """date_publish is gone: in v19 a published page with a future date_publish was
     not visible yet, in v20 is_published alone makes it visible. Schedule those with
     publish_on, which the new cron publishes. Published pages get published_date,
-    from date_publish or else their creation date"""
+    from date_publish or else their creation date. Unpublished pages keep none: v20
+    stamps it, and runs the publication side effects, only when a page without one
+    gets published"""
     date_publish = openupgrade.get_legacy_name("date_publish")
     openupgrade.logged_query(
         env.cr,
@@ -88,11 +97,9 @@ def _website_social_to_company(env):
             )
 
 
-def _ir_ui_view_social_links(env):
-    """v19 snippets linked to /website/social/<name>, a route that redirected to the
-    link of the website. v20 has no such route and writes the links themselves:
-    replace the route with the link of the view's website, else the default one.
-    A link that was not set (the route answered 404) is left alone"""
+def _social_links(env):
+    """The v19 links per website, the links all websites agree on, and the names
+    the websites differ on"""
     legacy = [openupgrade.get_legacy_name(f"social_{name}") for name in _social_names]
     env.cr.execute(f"SELECT id, {', '.join(legacy)} FROM website ORDER BY sequence, id")
     links = {
@@ -103,9 +110,65 @@ def _ir_ui_view_social_links(env):
         }
         for row in env.cr.fetchall()
     }
-    if not links:
+    values = {}
+    for site in links.values():
+        for name, value in site.items():
+            values.setdefault(name, set()).add(value)
+    shared = {name: value.pop() for name, value in values.items() if len(value) == 1}
+    return links, shared, set(values) - set(shared)
+
+
+def _rewrite_social_links(env, table, column, rows, social, qweb):
+    """Replace the /website/social/<name> hrefs of the rows (id, website_id, html
+    per lang) with the link of their website. A row of no website gets the link all
+    websites agree on, else, in a QWeb view, the link of the company of the website
+    rendering it, which is what v20 uses. A link that was not set (the route answered
+    404) is left alone"""
+    links, shared, differ = social
+
+    def link(match, site, generic, left):
+        name = match.group(2)
+        if site.get(name):
+            # the html is XML: escape the link as an attribute value
+            return f'href="{html.escape(site[name], quote=True)}"'
+        if generic and name in differ:
+            if qweb:
+                return f't-att-href="website.company_id.social_{name}"'
+            left.add(name)
+        return match.group(0)
+
+    for row_id, website_id, value in rows:
+        if not isinstance(value, dict):
+            continue
+        site = links.get(website_id, shared)
+        left = set()
+        sub = functools.partial(link, site=site, generic=not website_id, left=left)
+        new = {
+            lang: _social_href.sub(sub, text) if isinstance(text, str) else text
+            for lang, text in value.items()
+        }
+        if new != value:
+            openupgrade.logged_query(
+                env.cr,
+                f"UPDATE {table} SET {column} = %s WHERE id = %s",
+                (Json(new), row_id),
+            )
+        if left:
+            _logger.warning(
+                "%s %s: /website/social/ links to %s left, the websites differ",
+                table,
+                row_id,
+                ", ".join(sorted(left)),
+            )
+
+
+def _social_links_out(env):
+    """v19 snippets linked to /website/social/<name>, a route that redirected to the
+    link of the website. v20 has no such route and writes the links themselves, in
+    views and in the mega menus copied from the snippets"""
+    social = _social_links(env)
+    if not social[0]:
         return
-    default = next(iter(links))
     env.cr.execute(
         """
         SELECT id, website_id, arch_db
@@ -113,21 +176,17 @@ def _ir_ui_view_social_links(env):
         WHERE arch_db::text LIKE '%/website/social/%'
         """
     )
-    for view_id, website_id, arch_db in env.cr.fetchall():
-        site = links.get(website_id or default, {})
-
-        def link(match, site=site):
-            value = site.get(match.group(1))
-            # the arch is XML: escape the link as an attribute value
-            return html.escape(value, quote=True) if value else match.group(0)
-
-        new = {lang: _social_route.sub(link, arch) for lang, arch in arch_db.items()}
-        if new != arch_db:
-            env.cr.execute(
-                "UPDATE ir_ui_view SET arch_db = %s WHERE id = %s",
-                (Json(new), view_id),
-            )
-            _logger.info("view %s: /website/social/ links replaced", view_id)
+    rows = env.cr.fetchall()
+    _rewrite_social_links(env, "ir_ui_view", "arch_db", rows, social, True)
+    env.cr.execute(
+        """
+        SELECT id, website_id, mega_menu_content
+        FROM website_menu
+        WHERE mega_menu_content::text LIKE '%/website/social/%'
+        """
+    )
+    rows = env.cr.fetchall()
+    _rewrite_social_links(env, "website_menu", "mega_menu_content", rows, social, False)
 
 
 def _website_cookie_policy(env):
@@ -160,6 +219,6 @@ def _digest_website_kpis(env):
 def migrate(env, version):
     _website_page_publication(env)
     _website_social_to_company(env)
-    _ir_ui_view_social_links(env)
+    _social_links_out(env)
     _website_cookie_policy(env)
     _digest_website_kpis(env)

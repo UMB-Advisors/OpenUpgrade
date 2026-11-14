@@ -45,7 +45,7 @@ website      / website                  / social_linkedin (char)        : DEL
 website      / website                  / social_tiktok (char)          : DEL
 website      / website                  / social_twitter (char)         : DEL
 website      / website                  / social_youtube (char)         : DEL
-# DONE: pre-migration: kept in legacy columns; post-migration: v20 uses the links of the company, filled from its first website where empty (a differing link is logged), and the views linking the removed /website/social/<name> route get the link of their website
+# DONE: pre-migration: kept in legacy columns; post-migration: v20 uses the links of the company, filled from its first website where empty (a differing link is logged). An href that is exactly the removed /website/social/<name> route (with an optional query or fragment, which the route dropped) gets the link of the view's website, in ir_ui_view.arch_db and in website_menu.mega_menu_content (mega menus are copied from s_mega_menu_odoo_menu, which links the route). A view or menu of no website gets the link all websites agree on; where they differ, a view gets t-att-href="website.company_id.social_<name>" (the v20 source of the link) and a menu, whose content is not QWeb, keeps the route with a WARNING. Absolute urls and longer paths are left alone, and so are links no website set (404 in v19 too)
 website      / website                  / user_id (many2one)            : module is now 'base' ('website')
 # NOTHING TO DO: moved to base with the model
 website      / website.configurator.feature / icon_class (char)             : NEW
@@ -76,7 +76,7 @@ website      / website.page             / parent_id (many2one)          : NEW re
 website      / website.page             / publish_on (datetime)         : NEW
 # DONE: post-migration: a published page with a future date_publish was not visible in v19: it is unpublished and scheduled with publish_on, and the new cron is triggered
 website      / website.page             / published_date (datetime)     : NEW
-# DONE: post-migration: date_publish of published pages, else their creation date
+# DONE: post-migration: date_publish of published pages, else their creation date. Unpublished pages keep it empty: v20 write() stamps it and runs _finalize_publication only for a page published without one, so a value here would skip that on a later publish
 website      / website.page             / url (char)                    : now translatable
 # NOTHING TO DO: converted to jsonb by the ORM
 website      / website.page             / visibility (selection)        : now required
@@ -469,7 +469,7 @@ DEL ir.ui.view: website.s_text_block_h2
 DEL ir.ui.view: website.s_text_block_h2_contact
 DEL ir.ui.view: website.s_three_columns_2nd
 DEL ir.ui.view: website.s_three_columns_menu
-# NOTHING TO DO: removed by the ORM; copies specific to a website (COW) are kept
+# NOTHING TO DO: removed by the ORM. Website-specific (COW) copies of these generic views are deleted with them: website ir.ui.view unlink() adds _get_specific_views() while the registry is not ready. This loses customised copies of these snippet templates; content already dropped on pages lives in the page views and is kept, and v20 no longer offers these snippets
 DEL website: website.default_website [renamed to base module] (noupdate)
 # DONE: base pre-migration renames it to base.default_website
 DEL website.configurator.feature: website.feature_module_forum
