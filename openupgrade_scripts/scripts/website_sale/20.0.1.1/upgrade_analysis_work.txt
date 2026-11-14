@@ -4,7 +4,7 @@ obsolete model website.base.unit
 model product.attribute.category (moved from website_sale_comparison)
 # NOTHING TO DO: website_sale_wishlist, website_sale_comparison and website_sale_comparison_wishlist are merged into website_sale by apriori (base pre-migration moves their xmlids); tables and columns are unchanged
 new model product.stock.notification
-# NOTHING TO DO: new model; the v19 back-in-stock subscriptions (website_sale_stock) are migrated by website_sale_stock post-migration
+# NOTHING TO DO here: new model. The v19 back-in-stock subscriptions (website_sale_stock, stock_notification_product_partner_rel) need the website_sale_stock post-migration that creates product.stock.notification rows; it is a separate change, without it the subscriptions are lost
 model product.wishlist (moved from website_sale_wishlist)
 # NOTHING TO DO: website_sale_wishlist, website_sale_comparison and website_sale_comparison_wishlist are merged into website_sale by apriori (base pre-migration moves their xmlids); tables and columns are unchanged
 new model website.checkout.alert.mixin [abstract]
@@ -12,7 +12,8 @@ new model withdrawal.request
 # NOTHING TO DO: new models
 ---Fields in module 'website_sale'---
 sale_pdf_quote_builder / product.document         / attached_on_sale (False)      : selection_keys added: [shown_on_product_page], removed: [inside]
-# DONE: post-migration: documents with the v19 shown_on_product_page get attached_on_sale = 'shown_on_product_page' (v20 also shares those on quotations, a superset of v19)
+# DONE: post-migration: documents with the v19 shown_on_product_page get attached_on_sale = 'shown_on_product_page' (v20 also shares those on quotations, a superset of v19), whatever their v19 value, 'inside' included
+# the removed 'inside' value of the other documents needs the sale_pdf_quote_builder pre-migration that maps it to 'hidden'; it is a separate change, without it those rows keep a value v20 does not have
 website_sale / account.move             / website_id (many2one)         : not a function anymore
 # NOTHING TO DO: was a stored compute, the column keeps its values
 website_sale / delivery.carrier         / delivery_calendar_id (many2one): NEW relation: resource.calendar
@@ -251,7 +252,7 @@ NEW ir.asset: website_sale.s_donation_000_scss [renamed from website_payment mod
 NEW ir.cron: website_sale.ir_cron_send_abandoned_email (noupdate)
 # DONE: new and inactive in v20; post-migration calls _toggle_abandoned_cart_email_cron as v20 does when the setting is written
 ir.cron: website_sale.ir_cron_send_availability_email (noupdate) (noupdate switched)
-# DONE: in v19 this xmlid was the abandoned cart cron; post-migration loads noupdate_changes.xml, which turns it into the back-in-stock cron (the website_sale_stock one is removed by the ORM)
+# DONE: in v19 this xmlid was the abandoned cart cron; post-migration loads noupdate_changes.xml, which turns it into the back-in-stock cron (the website_sale_stock one is removed by the ORM), then gives it the active flag, schedule, user and priority of the v19 website_sale_stock cron, or the v20 defaults without that module
 NEW ir.cron: website_sale.ir_cron_send_order_rating_emails (noupdate)
 NEW ir.cron: website_sale.update_suggested_products_cron (noupdate)
 # NOTHING TO DO: new noupdate data, created by the update
