@@ -132,8 +132,10 @@ def _split_pairs(env, v20_xmlids):
         """
         INSERT INTO openupgrade_payment_method_split (method_id, provider_id, linked)
         SELECT payment_method_id, provider_id, FALSE FROM payment_transaction
+        WHERE payment_method_id IS NOT NULL AND provider_id IS NOT NULL
         UNION
         SELECT payment_method_id, provider_id, FALSE FROM payment_token
+        WHERE payment_method_id IS NOT NULL AND provider_id IS NOT NULL
         ON CONFLICT DO NOTHING
         """,
     )
@@ -147,7 +149,8 @@ def _split_pairs(env, v20_xmlids):
         JOIN payment_method pm ON pm.id = s.method_id
         WHERE pm.primary_payment_method_id IS NOT NULL
         GROUP BY 1, 2
-        ON CONFLICT DO NOTHING
+        ON CONFLICT (method_id, provider_id) DO UPDATE
+        SET linked = openupgrade_payment_method_split.linked OR EXCLUDED.linked
         """,
     )
     openupgrade.logged_query(
@@ -163,7 +166,8 @@ def _split_pairs(env, v20_xmlids):
             OR NOT {_STANDARD.format("brand")}
         )
         GROUP BY 1, 2
-        ON CONFLICT DO NOTHING
+        ON CONFLICT (method_id, provider_id) DO UPDATE
+        SET linked = openupgrade_payment_method_split.linked OR EXCLUDED.linked
         """,
         (_v20_provider_codes(env, v20_xmlids),),
     )
