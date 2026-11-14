@@ -61,5 +61,12 @@ env["mail.activity.plan.template"].create(
     }
 )
 e1.work_contact_id.bank_ids = [(0, 0, {"acc_number": "OU-HR-BANK"})]
-users.create({"name": "OU HR User", "login": "ou_hr_user"})
+# only internal: on demo databases new users also get hr.group_hr_manager
+users.create(
+    {
+        "name": "OU HR User",
+        "login": "ou_hr_user",
+        "group_ids": [(6, 0, env.ref("base.group_user").ids)],
+    }
+)
 env.cr.commit()
