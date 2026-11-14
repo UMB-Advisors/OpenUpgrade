@@ -1,0 +1,13 @@
+---Models in module 'stock_sms'---
+---Fields in module 'stock_sms'---
+---XML records in module 'stock_sms'---
+NEW ir.access: stock_sms.access_confirm_stock_sms
+NEW ir.access: stock_sms.access_sms_template_stock_manager
+NEW ir.access: stock_sms.ir_rule_sms_template_stock_manager
+DEL ir.model.access: stock_sms.access_confirm_stock_sms
+DEL ir.model.access: stock_sms.access_sms_template_stock_manager
+DEL ir.rule: stock_sms.ir_rule_sms_template_stock_manager (noupdate)
+
+# NOTHING TO DO: ir.model.access and ir.rule become ir.access, handled by base
+
+# DONE: post-migration: noupdate_changes_work.xml (the in-store pickup wording of sms_template_data_stock_delivery) is loaded only when the template body is still the v19 default, so edited templates are kept
