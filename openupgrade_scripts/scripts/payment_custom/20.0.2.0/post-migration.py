@@ -3,6 +3,8 @@
 
 from openupgradelib import openupgrade
 
+from odoo.addons.payment import setup_provider
+
 
 def provider_redirect_form_view(env):
     """
@@ -25,6 +27,48 @@ def provider_redirect_form_view(env):
     )
 
 
+def transfer_pending_msg(env):
+    """
+    v19 filled the wire transfer pending_msg with the company's bank accounts
+    (action_recompute_pending_msg). v20 renders the bank details from the new
+    partner_bank_id under a short generic message instead, so the v19 text would
+    show the accounts twice. Replace it where it is empty or still the generated
+    text (the English one exactly, the others by structure); leave customized
+    messages alone.
+    """
+    structure = (
+        r"^<div><h5>{}</h5><p><br></p><h6>{}</h6>"
+        r"<ul>(<li><pre>[^<]*</pre></li>)*</ul><p><br></p></div>$"
+    )
+    openupgrade.logged_query(
+        env.cr,
+        """
+        UPDATE payment_provider p
+        SET pending_msg = %s::jsonb
+        WHERE p.custom_mode = 'wire_transfer'
+            AND coalesce(p.pending_msg->>'en_US', '') ~ %s
+            AND NOT EXISTS (
+                SELECT 1 FROM jsonb_each_text(coalesce(p.pending_msg, '{}'::jsonb)) v
+                WHERE v.value !~ %s
+            )
+        """,
+        (
+            '{"en_US": "<p>Please find the payment details below.</p>"}',
+            # the English text is known: any edit to it keeps the message
+            "^$|"
+            + structure.format(
+                "Please use the following transfer details", "Bank Accounts?"
+            ),
+            structure.format("[^<]*", "[^<]*"),
+        ),
+    )
+
+
 @openupgrade.migrate()
 def migrate(env, version):
+    openupgrade.load_data(env, "payment_custom", "20.0.2.0/noupdate_changes_work.xml")
     provider_redirect_form_view(env)
+    transfer_pending_msg(env)
+    # set up the new provider as installing payment_custom does on 20.0: activate
+    # its default payment method, copy it to the other companies
+    setup_provider(env, "custom", custom_mode="pay_on_invoice")
