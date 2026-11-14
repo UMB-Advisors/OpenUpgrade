@@ -135,6 +135,38 @@ def published_date(env):
         )
 
 
+def availability_cron(env):
+    """
+    The noupdate changes turn the v19 abandoned cart cron (xmlid
+    website_sale.ir_cron_send_availability_email) into the v20 back-in-stock cron,
+    but leave its schedule, user and active flag. Give it those of the v19
+    back-in-stock cron of website_sale_stock, which is deleted at the end of the
+    upgrade, or the v20 defaults when that module was not installed.
+    """
+    cron = env.ref("website_sale.ir_cron_send_availability_email", False)
+    if not cron:
+        return
+    old = env.ref("website_sale_stock.ir_cron_send_availability_email", False)
+    if old and old._name == "ir.cron":
+        vals = {
+            "active": old.active,
+            "interval_number": old.interval_number,
+            "interval_type": old.interval_type,
+            "user_id": old.user_id.id,
+            "nextcall": old.nextcall,
+            "priority": old.priority,
+        }
+    else:
+        vals = {
+            "active": True,
+            "interval_number": 1,
+            "interval_type": "hours",
+            "user_id": env.ref("base.user_root").id,
+            "priority": 5,
+        }
+    cron.write(dict(vals, failure_count=0, first_failure_date=False))
+
+
 @openupgrade.migrate()
 def migrate(env, version):
     website_prevent_sale(env)
@@ -148,5 +180,6 @@ def migrate(env, version):
         "20.0.1.1/noupdate_changes.xml",
         xml_transformation_filename="20.0.1.1/noupdate_changes-transformation.xml",
     )
+    availability_cron(env)
     # the v20 abandoned cart cron is new and inactive; v20 enables it per setting
     env["website"]._toggle_abandoned_cart_email_cron()

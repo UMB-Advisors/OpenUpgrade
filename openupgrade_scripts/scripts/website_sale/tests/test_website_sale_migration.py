@@ -105,6 +105,7 @@ class TestWebsiteSaleMigration(TransactionCase):
                 "OU shown doc": "shown_on_product_page",
                 "OU shown quote doc": "shown_on_product_page",
                 "OU quote doc": "quotation",
+                "OU shown inside doc": "shown_on_product_page",
             },
         )
 
@@ -130,6 +131,26 @@ class TestWebsiteSaleMigration(TransactionCase):
         )
         self.assertEqual(availability.code, "model._send_availability_email()")
         self.assertEqual(availability.model_id.model, "product.product")
+        if self.ids["website_sale_stock"]:
+            expected = (False, 2, "days", "ou_uom_user")
+        else:
+            expected = (True, 1, "hours", "__system__")
+        self.assertEqual(
+            (
+                availability.active,
+                availability.interval_number,
+                availability.interval_type,
+                availability.user_id.login,
+            ),
+            expected,
+        )
+        self.assertEqual(availability.priority, 5)
+        self.assertEqual(
+            self.env["ir.cron"]
+            .with_context(active_test=False)
+            .search_count([("code", "=", "model._send_availability_email()")]),
+            1,
+        )
         abandoned = self.env.ref("website_sale.ir_cron_send_abandoned_email")
         self.assertTrue(abandoned.active)
 
@@ -140,6 +161,16 @@ class TestWebsiteSaleMigration(TransactionCase):
         self.assertEqual(product.published_date, product.publish_date)
         order = self.env["sale.order"].browse(self.ids["order"])
         self.assertEqual(order.assigned_website_id, self.website)
+        carrier = self.env["delivery.carrier"].browse(self.ids["carrier"])
+        self.assertTrue(carrier.is_published)
+        self.assertEqual(carrier.published_date, carrier.create_date)
+        self.assertTrue(self.ids["checkout_step"])
+        step = self.env["website.checkout.step"].browse(self.ids["checkout_step"])
+        self.assertTrue(step.is_published)
+        self.assertEqual(step.published_date, step.create_date)
+
+    def test_donation(self):
+        """The donation asset moves to website_sale; the v19 donation mail is gone"""
         asset = self.env.ref("website_sale.s_donation_000_scss")
         self.assertEqual(asset.id, self.ids["website_payment.s_donation_000_scss"])
         self.assertFalse(

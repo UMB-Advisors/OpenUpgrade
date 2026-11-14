@@ -67,6 +67,7 @@ for name, shown, attached in (
     ("OU shown doc", True, "hidden"),
     ("OU shown quote doc", True, "quotation"),
     ("OU quote doc", False, "quotation"),
+    ("OU shown inside doc", True, "hidden"),
 ):
     env["product.document"].create(
         {
@@ -77,6 +78,21 @@ for name, shown, attached in (
             "shown_on_product_page": shown,
             "attached_on_sale": attached,
         }
+    )
+
+if env["ir.module.module"].search([("name", "=", "sale_pdf_quote_builder")]).state == (
+    "installed"
+):
+    # 'inside' is a sale_pdf_quote_builder value; SQL skips its PDF-only constraint
+    env.cr.execute(
+        "UPDATE product_document SET attached_on_sale = 'inside' WHERE id IN %s",
+        (
+            tuple(
+                env["product.document"]
+                .search([("name", "=", "OU shown inside doc")])
+                .ids
+            ),
+        ),
     )
 
 # website settings that v20 renames or replaces
@@ -111,6 +127,38 @@ env["product.wishlist"].create(
     }
 )
 attribute.category_id = env["product.attribute.category"].create({"name": "OU specs"})
+
+# the v19 abandoned cart cron becomes the v20 back-in-stock cron: give it a schedule
+# of its own, and the v19 back-in-stock cron (website_sale_stock) another one
+env.ref("website_sale.ir_cron_send_availability_email").write(
+    {"interval_number": 3, "interval_type": "weeks", "priority": 7}
+)
+stock_cron = env.ref("website_sale_stock.ir_cron_send_availability_email", False)
+ids["website_sale_stock"] = bool(stock_cron)
+if stock_cron:
+    stock_cron.write(
+        {
+            "active": False,
+            "interval_number": 2,
+            "interval_type": "days",
+            "user_id": uom_user.id,
+        }
+    )
+
+# published records without a publish date: a delivery method and a checkout step
+carrier = env["delivery.carrier"].create(
+    {
+        "name": "OU carrier",
+        "product_id": env["product.product"]
+        .create({"name": "OU carrier product", "type": "service"})
+        .id,
+        "is_published": True,
+    }
+)
+ids["carrier"] = carrier.id
+ids["checkout_step"] = (
+    env["website.checkout.step"].search([("is_published", "=", True)], limit=1).id
+)
 
 # website orders
 order = env["sale.order"].create(
