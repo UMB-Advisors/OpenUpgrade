@@ -1,0 +1,51 @@
+---Models in module 'website_sale_stock'---
+
+# NOTE: website_sale_stock_wishlist is merged into this module by the 20.0 apriori at 480dce61 (other trees map it to website_sale). None of its records exist in v20 website_sale_stock (its template and code are in v20 website_sale), so its xmlids are removed at the end of the update; see the reviewer brief on the apriori target
+
+---Fields in module 'website_sale_stock'---
+website_sale_stock / product.product          / allow_out_of_stock_order (boolean): module is now 'website_sale' ('website_sale_stock')
+website_sale_stock / product.product          / available_threshold (float)   : module is now 'website_sale' ('website_sale_stock')
+website_sale_stock / product.product          / out_of_stock_message (html)   : module is now 'website_sale' ('website_sale_stock')
+website_sale_stock / product.product          / show_availability (boolean)   : module is now 'website_sale' ('website_sale_stock')
+
+# NOTHING TO DO: same columns, website_sale is a dependency
+
+website_sale_stock / product.product          / stock_notification_partner_ids (many2many): DEL relation: res.partner
+
+# DONE: post-migration: pending back-in-stock subscriptions (stock_notification_product_partner_rel) become website_sale product.stock.notification rows, for the website the v19 cron sent the mails for (the first website by sequence when no request is set)
+
+website_sale_stock / product.ribbon           / assign (False)                : DEL selection_keys: ['manual', 'new', 'out_of_stock', 'sale'], mode: modify
+
+# NOTHING TO DO: website_sale defines out_of_stock itself in v20
+
+website_sale_stock / product.template         / allow_out_of_stock_order (boolean): module is now 'website_sale' ('website_sale_stock')
+website_sale_stock / product.template         / available_threshold (float)   : module is now 'website_sale' ('website_sale_stock')
+website_sale_stock / product.template         / out_of_stock_message (html)   : module is now 'website_sale' ('website_sale_stock')
+website_sale_stock / product.template         / show_availability (boolean)   : module is now 'website_sale' ('website_sale_stock')
+
+# NOTHING TO DO: same columns
+
+website_sale_stock / res.partner              / pickup_delivery_method_id (many2one): NEW relation: delivery.carrier
+
+# DONE: post-migration: a v19 pickup address shared by orders with different carriers is copied per carrier (stock_delivery split it per pickup point already), and the orders' pickings follow: v20 refuses to confirm or validate a pickup picking whose address belongs to another carrier
+# DONE: post-migration: set on v19 pickup point addresses (delivery res.partner#is_pickup_location) to the carrier of the last sale order shipped to them, the carrier of all of them after the split, which keeps them out of the customer's address book as in v19
+
+---XML records in module 'website_sale_stock'---
+DEL ir.cron: website_sale_stock.ir_cron_send_availability_email
+
+# NOTHING TO DO: website_sale.ir_cron_send_availability_email sends these mails in v20 (an operator's change to the v19 cron, e.g. disabling it, is not carried over)
+
+NEW ir.ui.view: website_sale_stock.choose_delivery_carrier_view_form_inherit_website_sale
+NEW ir.ui.view: website_sale_stock.pickup_address_on_checkout
+NEW ir.ui.view: website_sale_stock.pickup_delivery_method
+NEW ir.ui.view: website_sale_stock.sale_order_list_view_ecommerce
+NEW ir.ui.view: website_sale_stock.sale_order_view_form
+NEW ir.ui.view: website_sale_stock.view_picking_form_inherit_website_sale
+DEL ir.ui.view: website_sale_stock.availability_email_body
+DEL ir.ui.view: website_sale_stock.product_pages_tree_view
+DEL ir.ui.view: website_sale_stock.product_template_form_view_inherit_website_sale_stock
+DEL ir.ui.view: website_sale_stock.view_picking_form_inherit_website_sale_stock
+DEL ir.ui.view: website_sale_stock.website_sale_stock_cart_lines
+DEL ir.ui.view: website_sale_stock.website_sale_stock_product
+
+# NOTHING TO DO
