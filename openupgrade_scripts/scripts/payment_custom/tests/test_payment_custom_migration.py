@@ -14,3 +14,13 @@ class TestPaymentCustomMigration(TransactionCase):
             self.env.ref("payment.payment_provider_transfer").redirect_form_view_id,
             self.env.ref("payment.generic_redirect_form"),
         )
+
+    def test_pay_on_invoice(self):
+        """the new pay on invoice provider is configured as on a fresh database"""
+        provider = self.env.ref("payment.payment_provider_pay_on_invoice")
+        self.assertEqual(provider.code, "custom")
+        self.assertEqual(provider.custom_mode, "pay_on_invoice")
+        self.assertEqual(
+            self.env.ref("payment_custom.payment_method_pay_on_invoice").provider_id,
+            provider,
+        )

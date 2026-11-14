@@ -25,6 +25,37 @@ def provider_redirect_form_view(env):
     )
 
 
+def transfer_pending_msg(env):
+    """
+    v19 filled the wire transfer pending_msg with the company's bank accounts
+    (action_recompute_pending_msg). v20 renders the bank details from the new
+    partner_bank_id under a short generic message instead, so the v19 text would
+    show the accounts twice. Replace it where it is empty or still the generated
+    text in every language; leave customized messages alone.
+    """
+    openupgrade.logged_query(
+        env.cr,
+        """
+        UPDATE payment_provider p
+        SET pending_msg = %s::jsonb
+        WHERE p.custom_mode = 'wire_transfer'
+            AND NOT EXISTS (
+                SELECT 1 FROM jsonb_each_text(coalesce(p.pending_msg, '{}'::jsonb)) v
+                WHERE v.value !~ %s
+            )
+        """,
+        (
+            '{"en_US": "<p>Please find the payment details below.</p>"}',
+            (
+                r"^<div><h5>[^<]*</h5><p><br></p><h6>[^<]*</h6>"
+                r"<ul>(<li><pre>[^<]*</pre></li>)*</ul><p><br></p></div>$"
+            ),
+        ),
+    )
+
+
 @openupgrade.migrate()
 def migrate(env, version):
+    openupgrade.load_data(env, "payment_custom", "20.0.2.0/noupdate_changes_work.xml")
     provider_redirect_form_view(env)
+    transfer_pending_msg(env)
