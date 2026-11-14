@@ -33,14 +33,14 @@ def merged_view_xmlids(env):
     page with it. Give the xmlid back to the view the other one extends.
     """
     env.cr.execute(
-        r"""
+        """
         SELECT page.id, extension.id, extension.name
         FROM ir_model_data extension
         JOIN ir_ui_view extension_view ON extension_view.id = extension.res_id
         JOIN ir_model_data page ON page.module = extension.module
             AND page.model = extension.model
             AND page.res_id = extension_view.inherit_id
-            AND page.name LIKE extension.name || '\_openupgrade\_%'
+            AND starts_with(page.name, extension.name || '_openupgrade_')
         WHERE extension.module = 'website_sale' AND extension.model = 'ir.ui.view'
         """
     )
