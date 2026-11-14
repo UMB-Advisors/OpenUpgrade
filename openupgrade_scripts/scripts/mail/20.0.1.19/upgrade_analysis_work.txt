@@ -20,7 +20,7 @@ mail         / discuss.category         / sequence (integer)            : NEW ha
 mail         / discuss.channel          / discuss_category_id (many2one): NEW relation: discuss.category
 mail         / discuss.channel          / is_readonly (boolean)         : NEW
 mail         / discuss.channel          / member_indices (char)         : NEW isfunction: function, stored
-# NOTHING TO DO: new functionality
+# DONE: pre-migration-chat-member-indices: filled as _member_indices() does, before the new unique index over chats; chats with the same members merged into the most recently active one; chats without members turned into groups
 
 mail         / discuss.channel          / pinned_message_ids (one2many) : DEL relation: mail.message
 # NOTHING TO DO
