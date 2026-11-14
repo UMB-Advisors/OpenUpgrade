@@ -6,13 +6,12 @@ employee = env["hr.employee"].create({"name": "OU HRS E1"})
 
 # resume lines with a certificate, with and without its file name
 Line = env["hr.resume.line"]
-certificate = base64.b64encode(b"%PDF-1.4 OU HRS certificate")
 Line.create(
     {
         "employee_id": employee.id,
         "name": "OU HRS course",
         "date_start": "2025-03-01",
-        "certificate_file": certificate,
+        "certificate_file": base64.b64encode(b"%PDF-1.4 OU HRS first aid"),
         "certificate_filename": "ou-hrs-first-aid.pdf",
     }
 )
@@ -21,7 +20,7 @@ Line.create(
         "employee_id": employee.id,
         "name": "OU HRS course without name",
         "date_start": "2025-04-01",
-        "certificate_file": certificate,
+        "certificate_file": base64.b64encode(b"%PDF-1.4 OU HRS unnamed"),
     }
 )
 
@@ -63,4 +62,11 @@ employee.activity_schedule(
 employee.activity_schedule(
     activity_type_id=upload_type.id, summary="OU HRS done", user_id=env.uid
 ).action_feedback(feedback="OU HRS uploaded")
+# a default on the type, for a user of its own not to change the other activities
+default_user = env["res.users"].create(
+    {"name": "OU HRS default", "login": "ou_hrs_default"}
+)
+env["ir.default"].set(
+    "mail.activity", "activity_type_id", upload_type.id, user_id=default_user.id
+)
 env.cr.commit()

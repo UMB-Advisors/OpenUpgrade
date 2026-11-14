@@ -33,6 +33,20 @@ def _upload_certification_activity_type(env):
         "mail.mail_activity_data_upload_document", raise_if_not_found=False
     )
     if old_type and new_type:
+        # a SQL merge leaves the many2one defaults on the removed type dangling
+        openupgrade.logged_query(
+            env.cr,
+            """
+            UPDATE ir_default d
+            SET json_value = %(new)s
+            FROM ir_model_fields f
+            WHERE d.field_id = f.id
+                AND f.ttype = 'many2one'
+                AND f.relation = 'mail.activity.type'
+                AND d.json_value = %(old)s
+            """,
+            {"old": str(old_type.id), "new": str(new_type.id)},
+        )
         openupgrade_merge_records.merge_records(
             env,
             "mail.activity.type",
