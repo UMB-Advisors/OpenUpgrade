@@ -1,3 +1,8 @@
+import datetime
+import json
+
+from odoo import fields
+
 env = locals().get("env")
 base_test_model = env["ir.model"].create(
     {
@@ -128,5 +133,28 @@ test_user = env["res.users"].create(
         "name": "test user",
         "login": "test_user_v19",
     }
+)
+# a global API key (scope NULL, what the 19.0 preferences wizard creates) and a
+# scoped one; sudo allows the far expiry
+apikeys = env["res.users.apikeys"].with_user(test_user).sudo()
+global_key = apikeys._generate(
+    None,
+    "OU v19 global key",
+    fields.Datetime.now() + datetime.timedelta(days=400),
+)
+apikeys._generate("odoo.plugin.outlook", "OU v19 scoped key", None)
+env.cr.execute(
+    """
+    SELECT name, id, user_id, scope, expiration_date::text, index, key
+    FROM res_users_apikeys WHERE name LIKE 'OU v19 % key'
+    """
+)
+apikey_rows = {row[0]: row[1:] for row in env.cr.fetchall()}
+# throwaway test database only: the v20 test logs in with the plain key and
+# compares the stored rows
+env["ir.config_parameter"].sudo().set_param("openupgrade_test.base_api_key", global_key)
+env["ir.config_parameter"].sudo().set_param(
+    "openupgrade_test.base_api_key_rows",
+    json.dumps(apikey_rows),
 )
 env.cr.commit()

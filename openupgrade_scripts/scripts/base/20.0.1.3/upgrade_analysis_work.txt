@@ -265,6 +265,13 @@ base         / website                  / user_id (many2one)            : previo
 website      / website                  / domain_punycode (char)        : is now stored
 # NOTHING TO DO: computed by ORM
 
+base         / res.users.apikeys        / scope (char)                  : now required (not in the analysis, the table is _auto = False)
+# DONE: global keys (scope NULL in 19.0) get scope 'rpc' in pre-migration, keys
+# with a scope keep it. 19.0 accepted a NULL-scope key for every scope, 20.0 only
+# for the scope asked for, and RPC asks for 'rpc'. A 19.0 global key that was
+# used as a bearer token for another scope (mail_plugin: odoo.plugin.outlook)
+# stops working there and has to be regenerated
+
 ---XML records in module 'base'---
 NEW clearing.label: base.clearing_label_ae
 NEW clearing.label: base.clearing_label_all

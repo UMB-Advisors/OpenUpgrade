@@ -108,6 +108,17 @@ def res_device_log(env):
         )
 
 
+def res_users_apikeys(env):
+    """
+    19.0 stores global API keys (any RPC) with a NULL scope. 20.0 only accepts keys
+    whose scope equals the one asked for and its RPC login asks for 'rpc', so give
+    the global keys that scope. Keys that carry a scope already keep it.
+    """
+    openupgrade.logged_query(
+        env.cr, "UPDATE res_users_apikeys SET scope = 'rpc' WHERE scope IS NULL"
+    )
+
+
 @openupgrade.migrate()
 def migrate(env, version):
     openupgrade.logged_query(
@@ -141,6 +152,7 @@ def migrate(env, version):
     ir_actions_client(env)
     res_company(env)
     res_device_log(env)
+    res_users_apikeys(env)
     openupgrade.set_xml_ids_noupdate_value(
         env, "base", ["module_category_administration"], True
     )
