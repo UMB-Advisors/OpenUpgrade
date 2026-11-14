@@ -26,11 +26,11 @@ if demo.module_state == stripe.module_state == "installed":
     env.cr.execute(
         "UPDATE payment_provider SET state = %s WHERE id = %s", ("disabled", stripe.id)
     )
-    # card and paypal are offered (active), so archiving rows kept only for
-    # history is visible
+    # card, its brand visa and paypal are offered (active), so archiving rows kept
+    # only for history is visible
     env.cr.execute(
         "UPDATE payment_method SET active = TRUE WHERE id IN %s",
-        ((card.id, paypal.id),),
+        ((card.id, visa.id, paypal.id),),
     )
     # card is shared by stripe (data) and demo
     demo.payment_method_ids = [(4, card.id)]
@@ -72,6 +72,68 @@ if demo.module_state == stripe.module_state == "installed":
             "active": False,
             "image": card.image,
         }
+    )
+    # an archived data method with an active hand-made duplicate on stripe
+    ideal = env.ref("payment.payment_method_ideal")
+    env.cr.execute("UPDATE payment_method SET active = FALSE WHERE id = %s", ideal.ids)
+    stripe.payment_method_ids = [(4, ideal.id)]
+    ideal_copy = ideal.copy({"name": "iDEAL copy", "active": True})
+    keep("ideal", ideal.id)
+    # one code, three hand-made methods: dup_c is merged into dup_a on demo and
+    # into dup_b on stripe, and has a brand and an xmlid
+    dups = env["payment.method"].create(
+        [
+            {"name": f"OpenUpgrade dup {n}", "code": "ou_dup", "image": card.image}
+            for n in "abc"
+        ]
+    )
+    demo.payment_method_ids = [(4, dups[0].id), (4, dups[2].id)]
+    stripe.payment_method_ids = [(4, dups[1].id), (4, dups[2].id)]
+    env["payment.method"].create(
+        {
+            "name": "OpenUpgrade dup brand",
+            "code": "ou_dup_brand",
+            "primary_payment_method_id": dups[2].id,
+            "image": card.image,
+        }
+    )
+    env["ir.model.data"].create(
+        {
+            "module": "__export__",
+            "name": "openupgrade_dup_c",
+            "model": "payment.method",
+            "res_id": dups[2].id,
+        }
+    )
+    keep("dups", ",".join(map(str, dups.ids)))
+    # tables outside payment referencing methods: a hand-made method no provider
+    # offers, and a many2many row holding both card and its duplicate
+    orphan = env["payment.method"].create(
+        {"name": "OpenUpgrade orphan", "code": "ou_orphan", "image": card.image}
+    )
+    keep("orphan", orphan.id)
+    env.cr.execute(
+        """
+        CREATE TABLE openupgrade_payment_test_ref (
+            id SERIAL PRIMARY KEY,
+            method_id INTEGER REFERENCES payment_method ON DELETE SET NULL
+        );
+        CREATE TABLE openupgrade_payment_test_rel (
+            record_id INTEGER NOT NULL,
+            method_id INTEGER NOT NULL REFERENCES payment_method ON DELETE CASCADE,
+            PRIMARY KEY (record_id, method_id)
+        );
+        INSERT INTO openupgrade_payment_test_ref (method_id) VALUES (%(o)s);
+        INSERT INTO openupgrade_payment_test_rel VALUES
+            (1, %(c)s), (1, %(cc)s), (2, %(cc)s), (3, %(i)s), (3, %(ic)s)
+        """,
+        {
+            "o": orphan.id,
+            "c": card.id,
+            "cc": card_copy.id,
+            "i": ideal.id,
+            "ic": ideal_copy.id,
+        },
     )
     keep("cron", env.ref("payment.cron_post_process_payment_tx").id)
     keep("card", card.id)

@@ -1,6 +1,10 @@
+import logging
+
 from odoo.tests import TransactionCase, tagged
 
 from odoo.addons.openupgrade_framework import openupgrade_test
+
+_logger = logging.getLogger(__name__)
 
 
 @tagged("-at_install", "post_install")
@@ -20,6 +24,11 @@ class TestPaymentMigration(TransactionCase):
         cls.stripe = cls.env.ref("payment.payment_provider_stripe")
         cls.transfer = cls.env.ref("payment.payment_provider_transfer")
         cls.Method = cls.env["payment.method"].with_context(active_test=False)
+        if not cls.kept:
+            _logger.warning(
+                "payment migration tests skipped: the 19.0 data snippet did not run "
+                "(it needs payment_demo and payment_stripe installed)"
+            )
 
     def setUp(self):
         super().setUp()
@@ -77,6 +86,8 @@ class TestPaymentMigration(TransactionCase):
             visa = self._method(provider, "visa")
             self.assertEqual(len(visa), 1)
             self.assertEqual(visa.primary_payment_method_id, primary)
+            # active in v19; on demo the token's pair came first
+            self.assertTrue(visa.active)
         self.assertFalse(
             self.env.ref("payment.payment_method_card", raise_if_not_found=False)
         )
@@ -89,6 +100,46 @@ class TestPaymentMigration(TransactionCase):
                 brand = self._method(provider, code)
                 self.assertEqual(brand.primary_payment_method_id, primary)
                 self.assertFalse(brand.active)
+
+    def test_merged_duplicates(self):
+        """the kept row of a merge is active if the merged one was; a method merged
+        into different rows per provider has its brand follow each of them"""
+        ideal = self._method(self.stripe, "ideal")
+        self.assertEqual(ideal.id, int(self.kept["ideal"]))
+        self.assertTrue(ideal.active)
+        dup_a, dup_b, dup_c = self.Method.browse(
+            [int(i) for i in self.kept["dups"].split(",")]
+        )
+        self.assertFalse(dup_c.exists())
+        self.assertEqual(self._method(self.demo, "ou_dup"), dup_a)
+        self.assertEqual(self._method(self.stripe, "ou_dup"), dup_b)
+        for provider, primary in ((self.demo, dup_a), (self.stripe, dup_b)):
+            brand = self._method(provider, "ou_dup_brand")
+            self.assertEqual(len(brand), 1)
+            self.assertEqual(brand.primary_payment_method_id, primary)
+        # one xmlid: the row on the lower provider
+        lower = dup_a if self.demo.id < self.stripe.id else dup_b
+        self.assertEqual(self.env.ref("__export__.openupgrade_dup_c"), lower)
+
+    def test_outside_references(self):
+        """references from other tables survive: an unoffered method is kept
+        archived, and merged duplicates collapse to one relation row"""
+        self.env.cr.execute("SELECT method_id FROM openupgrade_payment_test_ref")
+        orphan = self.Method.browse(self.env.cr.fetchone()[0])
+        self.assertEqual(orphan.id, int(self.kept["orphan"]))
+        self.assertEqual(orphan.code, "ou_orphan")
+        self.assertTrue(orphan.provider_id)
+        self.assertFalse(orphan.active)
+        self.env.cr.execute(
+            """
+            SELECT record_id, method_id FROM openupgrade_payment_test_rel
+            ORDER BY 1, 2
+            """
+        )
+        rows = self.env.cr.fetchall()
+        card = self._method(self.stripe, "card")
+        ideal = self._method(self.stripe, "ideal")
+        self.assertEqual(rows, [(1, card.id), (2, card.id), (3, ideal.id)])
 
     def test_company_copy(self):
         """the second company's wire transfer provider keeps its own method"""
