@@ -1,0 +1,9 @@
+---Models in module 'mass_mailing_sale'---
+---Fields in module 'mass_mailing_sale'---
+mass_mailing_sale / mailing.mailing          / sale_invoiced_amount (integer): type is now 'float' ('integer')
+
+# NOTHING TO DO: computed, not stored
+
+---XML records in module 'mass_mailing_sale'---
+
+# DONE: post-migration fills sale.order and account.move utm_reference from the mailing whose source they carry; the v20 quotation and revenue counters read utm_reference instead of source_id
