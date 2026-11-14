@@ -1,0 +1,9 @@
+---Models in module 'auth_signup'---
+---Fields in module 'auth_signup'---
+auth_signup  / res.users                / state (selection)             : selection_keys added: [inactive] (most likely nothing to do)
+
+# NOTHING TO DO: computed, not stored
+
+---XML records in module 'auth_signup'---
+
+# DONE: post-migration loads noupdate_changes.xml (4 mail templates)
