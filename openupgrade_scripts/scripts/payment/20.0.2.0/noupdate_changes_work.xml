@@ -1,0 +1,14 @@
+<?xml version='1.0' encoding='utf-8'?>
+<odoo>
+  <!-- payment_method_ids (now the one2many inverse of payment.method.provider_id)
+       is set in pre-migration; writing it here would unlink or orphan the methods -->
+  <record id="payment_provider_demo" model="payment.provider">
+    <field name="sequence">10</field>
+  </record>
+  <record id="payment_provider_sepa_direct_debit" model="payment.provider">
+    <field name="sequence" eval="1000"/>
+  </record>
+  <record id="payment_provider_transfer" model="payment.provider">
+    <field name="sequence">20</field>
+  </record>
+</odoo>
