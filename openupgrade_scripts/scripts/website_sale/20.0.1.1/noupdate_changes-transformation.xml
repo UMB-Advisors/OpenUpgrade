@@ -1,0 +1,5 @@
+<odoo>
+    <!-- keep the salesperson and sales team chosen for the website -->
+    <xpath expr="//record[@id='base.default_website']/field[@name='salesperson_id']" position="replace" />
+    <xpath expr="//record[@id='base.default_website']/field[@name='salesteam_id']" position="replace" />
+</odoo>
