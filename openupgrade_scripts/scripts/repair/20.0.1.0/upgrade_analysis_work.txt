@@ -1,0 +1,86 @@
+---Models in module 'repair'---
+obsolete model stock.warn.insufficient.qty.repair [transient]
+
+# NOTHING TO DO: transient wizard, replaced by the consumption warning below
+
+new model repair.consumption.warning [transient]
+new model repair.consumption.warning.line [transient]
+
+# NOTHING TO DO: new transient wizards
+
+new model repair.service.line
+
+# DONE: post-migration creates service lines from the service lines of a sale order created from its repair order (see below)
+
+---Fields in module 'repair'---
+repair       / account.move             / repair_order_id (many2one)    : NEW relation: repair.order
+
+# DONE: post-migration links an invoice to a repair order when that repair order is the only one behind all the sale orders the invoice bills; an invoice that also bills a sale order of other repair orders stays unlinked. This is stricter than repair.order#_compute_invoice_ids (depends on sale_order_id.invoice_ids, each repair takes all its sale order's invoices, last write wins), which a later invoice on such a sale order can still trigger
+
+repair       / account.move.line        / repair_service_line_id (many2one): NEW relation: repair.service.line
+
+# DONE: post-migration links the invoice lines of the sale lines that became service lines
+
+repair       / product.template         / service_tracking (False)      : selection_keys added: [subcontract] (most likely nothing to do)
+
+# NOTHING TO DO: new selection value, existing values unchanged
+
+repair       / repair.order             / invoice_ids (one2many)        : NEW relation: account.move, isfunction: function, stored
+
+# DONE: stored as account.move#repair_order_id, filled in post-migration (above)
+
+repair       / repair.order             / product_uom (many2one)        : DEL relation: uom.uom
+repair       / repair.order             / uom_id (many2one)             : NEW relation: uom.uom, hasdefault: compute
+
+# DONE: renamed in pre-migration, so the unit is kept instead of being recomputed from the product
+
+repair       / repair.order             / repair_service_line_ids (one2many): NEW relation: repair.service.line
+
+# DONE: see repair.service.line
+
+repair       / repair.order             / state (selection)             : selection_keys removed: [under_repair]
+
+# DONE: pre-migration sets 'confirmed' on orders under repair; v20 has no start step, a confirmed order is the one being repaired
+
+repair       / repair.order             / website_message_ids (one2many): DEL relation: mail.message
+
+# NOTHING TO DO: not stored
+
+repair       / repair.service.line      / description (text)            : NEW translate
+repair       / repair.service.line      / invoice_line_ids (one2many)   : NEW relation: account.move.line
+repair       / repair.service.line      / product_id (many2one)         : NEW relation: product.product
+repair       / repair.service.line      / quantity (float)              : NEW required, hasdefault: default
+repair       / repair.service.line      / repair_id (many2one)          : NEW relation: repair.order
+repair       / repair.service.line      / sale_line_id (one2many)       : NEW relation: sale.order.line
+repair       / repair.service.line      / sequence (integer)            : NEW hasdefault: default
+repair       / repair.service.line      / uom_id (many2one)             : NEW relation: uom.uom, required, hasdefault: compute
+
+# DONE: filled by the service line backfill in post-migration; description stays empty so the sale and invoice line names are kept
+
+repair       / sale.order.line          / repair_service_line_id (many2one): NEW relation: repair.service.line
+
+# DONE: set on the sale lines that became service lines
+
+---XML records in module 'repair'---
+NEW ir.access: repair.access_repair_consumption_warning
+NEW ir.access: repair.access_repair_consumption_warning_line
+NEW ir.access: repair.access_repair_service_line
+NEW ir.access: repair.access_repair_tag_user
+NEW ir.access: repair.access_repair_user
+NEW ir.access: repair.repair_order_rule
+DEL ir.model.access: repair.access_repair_tag_user
+DEL ir.model.access: repair.access_repair_user
+DEL ir.model.access: repair.access_stock_warn_insufficient_qty_repair
+DEL ir.rule: repair.repair_order_rule (noupdate)
+
+# NOTHING TO DO: handled in base
+
+NEW ir.actions.act_window: repair.action_repair_consumption_warning
+NEW ir.actions.server: repair.action_unreserve
+DEL ir.ui.menu: repair.repair_menu_product_product
+NEW ir.ui.view: repair.view_account_move_form_inherit_repair
+NEW ir.ui.view: repair.view_partner_form
+NEW ir.ui.view: repair.view_repair_consumption_warning_form
+DEL ir.ui.view: repair.stock_warn_insufficient_qty_repair_form_view
+
+# NOTHING TO DO

@@ -1,0 +1,11 @@
+<?xml version='1.0' encoding='utf-8'?>
+<odoo>
+  <!-- not loaded: stock.picking.type#sequence_code is related to sequence_id.prefix in v20,
+       which already holds "<warehouse code>/RO/" from v19; loading this would give every
+       repair type of the main warehouse the prefix of a warehouse coded WH -->
+  <!--
+  <record id="picking_type_warehouse0_repair" model="stock.picking.type" forcecreate="0">
+    <field name="sequence_code">WH/RO/</field>
+  </record>
+  -->
+</odoo>
