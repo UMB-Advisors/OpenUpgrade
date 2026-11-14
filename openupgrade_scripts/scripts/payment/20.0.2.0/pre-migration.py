@@ -1,12 +1,15 @@
 # Copyright 2026 Dustin Powers
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
+import logging
 import os
 
 from lxml import etree
 from openupgradelib import openupgrade
 
 from odoo.modules.module import get_manifest, get_module_path
+
+_logger = logging.getLogger(__name__)
 
 _renamed_xmlids = [
     # same model, same code (model._cron_post_process()), v20 only renamed it
@@ -560,7 +563,12 @@ def _v20_method_xmlids(env):
                 continue
             if b"payment.method" not in content:
                 continue
-            for record in etree.fromstring(content).iter("record"):
+            try:
+                root = etree.fromstring(content)
+            except etree.XMLSyntaxError as error:
+                _logger.warning("Skipping %s/%s: %s", module, data_file, error)
+                continue
+            for record in root.iter("record"):
                 code = record.find("field[@name='code']")
                 provider = record.find("field[@name='provider_id']")
                 if (
