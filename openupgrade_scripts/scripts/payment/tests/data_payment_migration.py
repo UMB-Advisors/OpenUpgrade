@@ -203,4 +203,8 @@ if demo.module_state == stripe.module_state == "installed":
         "UPDATE payment_transaction SET state = 'done' WHERE id IN %s",
         (tuple(txs.ids),),
     )
+    # rows above these ids are created by the upgrade (payment_custom tests)
+    for table in ("payment_provider", "payment_method", "ir_attachment"):
+        env.cr.execute(f"SELECT max(id) FROM {table}")  # pylint: disable=sql-injection
+        keep(f"max_id.{table}", env.cr.fetchone()[0])
 env.cr.commit()

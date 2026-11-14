@@ -3,8 +3,6 @@
 
 from openupgradelib import openupgrade
 
-from odoo.addons.payment import setup_provider
-
 
 def provider_redirect_form_view(env):
     """
@@ -69,6 +67,3 @@ def migrate(env, version):
     openupgrade.load_data(env, "payment_custom", "20.0.2.0/noupdate_changes_work.xml")
     provider_redirect_form_view(env)
     transfer_pending_msg(env)
-    # set up the new provider as installing payment_custom does on 20.0: activate
-    # its default payment method, copy it to the other companies
-    setup_provider(env, "custom", custom_mode="pay_on_invoice")
