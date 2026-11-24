@@ -7,8 +7,12 @@ from openupgradelib import openupgrade
 def _comments(env):
     """forum.post is no longer a mail.thread: its comments, the messages v19
     showed on the website (website_message_ids), become forum.post.comment.
-    v20 takes the author of a comment from create_uid: the user of the
-    message author, else the user that created the message. The messages stay"""
+    Only the messages v19 showed to portal and public users: not internal and
+    with a subtype that is not internal (mail.message _get_search_domain_share),
+    because forum.post.comment has no internal flag. Internal notes stay
+    mail.message only. v20 takes the author of a comment from create_uid: the
+    user of the message author, else the user that created the message. The
+    messages stay"""
     openupgrade.logged_query(
         env.cr,
         """
@@ -24,6 +28,7 @@ def _comments(env):
             COALESCE(message.write_date, message.date)
         FROM mail_message message
         JOIN forum_post post ON post.id = message.res_id
+        JOIN mail_message_subtype subtype ON subtype.id = message.subtype_id
         LEFT JOIN LATERAL (
             SELECT users.id FROM res_users users
             WHERE users.partner_id = message.author_id
@@ -32,6 +37,8 @@ def _comments(env):
         ) author_user ON TRUE
         WHERE message.model = 'forum.post'
             AND message.message_type IN ('email', 'comment', 'email_outgoing')
+            AND NOT COALESCE(message.is_internal, FALSE)
+            AND NOT COALESCE(subtype.internal, FALSE)
         ORDER BY message.id
         """,
     )

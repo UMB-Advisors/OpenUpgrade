@@ -13,8 +13,10 @@ website_forum / forum.post               / comment_ids (one2many)        : NEW r
 # DONE: post-migration: forum.post is no longer a mail.thread. Its comments, the
 # messages v19 showed on the website (website_message_ids: email, comment and
 # email_outgoing), are copied to forum.post.comment with their date; create_uid,
-# the v20 author, is the user of the message author, else its creator. The
-# messages stay
+# the v20 author, is the user of the message author, else its creator. Only those
+# v19 showed to portal and public users: internal messages and messages with no
+# or an internal subtype (log notes) stay mail.message only, because
+# forum.post.comment is public. The messages stay
 
 website_forum / forum.post               / follower_ids (many2many)      : NEW relation: res.partner
 

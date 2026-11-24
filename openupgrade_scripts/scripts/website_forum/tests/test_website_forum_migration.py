@@ -35,6 +35,10 @@ class TestWebsiteForumMigration(TransactionCase):
             ),
             "notifications are not comments",
         )
+        self.assertFalse(
+            self.env["forum.post.comment"].search([("body", "ilike", "OU internal")]),
+            "internal messages are not public comments",
+        )
 
     def test_followers(self):
         """followers of posts and tags are follower_ids"""

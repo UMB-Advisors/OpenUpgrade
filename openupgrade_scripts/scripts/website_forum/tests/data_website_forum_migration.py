@@ -22,6 +22,17 @@ answer.message_post(
     author_id=outsider.id,
 )
 
+# internal: a log note, and a comment flagged internal
+question.message_post(
+    body="OU internal note", message_type="comment", subtype_xmlid="mail.mt_note"
+)
+question.message_post(
+    body="OU internal comment",
+    message_type="comment",
+    subtype_xmlid="mail.mt_comment",
+    is_internal=True,
+)
+
 # followers of a post and of a tag
 question.message_subscribe(partner_ids=outsider.ids)
 tag = env["forum.tag"].search([], order="id", limit=1)
