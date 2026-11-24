@@ -58,9 +58,18 @@ assembled the test tree; they carry no code of their own apart from conflict res
   `plan_to_change_car/...`) keep the old name: `openupgradelib`'s
   `rename_field_references` renames whole export fields only.
 - `crm_livechat`: a 'Create Lead & Forward' step that shares its sequence with an
-  earlier step shown on the same answers was never reached in 19.0. Its new 'Forward
-  to Operator' step gets the next sequence, so 20.0 reaches it (without a lead) after
-  that earlier step.
+  earlier step shown on the same answers was never reached in 19.0. Its new 'Forward to
+  Operator' step gets the next sequence, so 20.0 reaches it (without a lead) after that
+  earlier step.
+- `pos_hr`: 20.0 has no rescue sessions. A rescue session still open at the upgrade
+  becomes an ordinary open session, and its user is not made a cashier for it, as 19.0
+  never let them in for being the session's user. Whether such a session can be closed
+  on 20.0, and by whom, is untested: close open rescue sessions before the upgrade, or
+  check it on a copy.
+- `hr_holidays_attendance`: editing or deleting an attendance whose overtime was banked
+  in 19.0 reverses its credit using the employee's hours per day at the start of the
+  migrated allocation; the 20.0 time rules use the hours per day at each attendance's
+  date. The two differ only for employees whose working schedule changed in between.
 - The base and mail scripts are older than the current heads of #6068 and #6087. Compare
   them with the PRs before relying on them.
 
