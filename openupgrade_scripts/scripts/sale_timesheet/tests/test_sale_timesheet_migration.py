@@ -1,5 +1,6 @@
 from odoo.exceptions import UserError
 from odoo.tests import TransactionCase
+from odoo.tools.safe_eval import safe_eval
 
 from odoo.addons.openupgrade_framework import openupgrade_test
 
@@ -67,3 +68,20 @@ class TestSaleTimesheetMigration(TransactionCase):
             "account.email_template_edi_self_billing_invoice",
         ):
             self.assertIn(report, self.env.ref(xmlid).report_template_ids, xmlid)
+
+    def test_saved_filters(self):
+        """favorites on the v19 fields use the v20 fields and keys"""
+        Filter = self.env["ir.filters"].with_context(active_test=False)
+        by_invoice = Filter.search([("name", "=", "OU v19 by invoice")])
+        billed = Filter.search([("name", "=", "OU v19 billed on timesheets")])
+        self.assertEqual(by_invoice.context, "{'group_by': ['reinvoice_move_id']}")
+        self.assertEqual(billed.domain, "[('billable_type', '=', '04_billable_time')]")
+        self.assertEqual(billed.context, "{'group_by': ['billable_type']}")
+        Line = self.env["account.analytic.line"]
+        for favorite in by_invoice | billed:
+            Line._read_group(
+                safe_eval(favorite.domain),
+                groupby=safe_eval(favorite.context)["group_by"],
+                aggregates=["__count"],
+            )
+        self.assertIn(self.invoiced, Line.search(safe_eval(billed.domain)))

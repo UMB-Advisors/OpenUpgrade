@@ -14,11 +14,11 @@ sale_timesheet / account.analytic.line    / so_line (False)               : DEL 
 
 sale_timesheet / account.analytic.line    / timesheet_invoice_id (many2one): DEL relation: account.move
 
-# DONE: pre-migration copies it to sale's new reinvoice_move_id; without it v20 sees invoiced timesheets as not invoiced (editable, invoiced again)
+# DONE: pre-migration copies it to sale's new reinvoice_move_id; without it v20 sees invoiced timesheets as not invoiced (editable, invoiced again). Saved filters, groupings and exports are pointed to reinvoice_move_id (rename_field_references)
 
 sale_timesheet / account.analytic.line    / timesheet_invoice_type (selection): DEL selection_keys: ['billable_fixed', 'billable_manual', 'billable_milestones', 'billable_time', 'non_billable', 'other_costs', 'other_revenues', 'service_revenues', 'timesheet_revenues']
 
-# DONE: replaced by sale_project's billable_type, which the ORM computes when sale_project is loaded, before this module's override for timesheets exists (on demo data every timesheet got a generic type such as 30_other_costs); post-migration recomputes billable_type and category_report for lines with a project
+# DONE: replaced by sale_project's billable_type, which the ORM computes when sale_project is loaded, before this module's override for timesheets exists (on demo data every timesheet got a generic type such as 30_other_costs); post-migration recomputes billable_type and category_report for lines with a project. Pre-migration points saved filters, groupings and exports to billable_type and gives the five timesheet keys in saved domains their v20 keys (billable_time -> 04_billable_time, ...); the four generic v19 keys have no single v20 key and are left
 
 ---XML records in module 'sale_timesheet'---
 NEW ir.access: sale_timesheet.access_project_sale_line_employee_map

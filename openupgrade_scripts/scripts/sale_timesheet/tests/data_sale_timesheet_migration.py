@@ -40,4 +40,21 @@ Line.create(
         "unit_amount": 1.0,
     }
 )
+# saved favorites on the v19 fields: a grouping and a billing type filter
+env["ir.filters"].create(
+    [
+        {
+            "name": "OU v19 by invoice",
+            "model_id": "account.analytic.line",
+            "domain": "[]",
+            "context": "{'group_by': ['timesheet_invoice_id']}",
+        },
+        {
+            "name": "OU v19 billed on timesheets",
+            "model_id": "account.analytic.line",
+            "domain": "[('timesheet_invoice_type', '=', 'billable_time')]",
+            "context": "{'group_by': ['timesheet_invoice_type']}",
+        },
+    ]
+)
 env.cr.commit()
