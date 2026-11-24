@@ -41,6 +41,21 @@ session_config = env["pos.config"].create(
     }
 )
 env["pos.session"].create({"config_id": session_config.id, "user_id": seller.id})
+# a rescue session on the same register, opened by another POS user in no list:
+# 19.0 does not take its user as the session's user, so their employee stays out
+rescuer = env["res.users"].create(
+    {
+        "name": "OU G3 rescue session user",
+        "login": "ou_g3_rescue_session_user",
+        "group_ids": [(6, 0, env.ref("point_of_sale.group_pos_user").ids)],
+    }
+)
+rescuer_employee = env["hr.employee"].create(
+    {"name": "OU G3 rescue session user", "user_id": rescuer.id}
+)
+env["pos.session"].create(
+    {"config_id": session_config.id, "user_id": rescuer.id, "rescue": True}
+)
 env.flush_all()
 env.cr.execute(
     "CREATE TABLE ou_g3_pos_hr (config_id int, employee_id int, role varchar)"
@@ -61,4 +76,8 @@ for row in allowed._load_pos_data_read(allowed, session_config):
             "SELECT %s AS config_id, %s AS employee_id, %s::varchar AS role",
             (session_config.id, row["id"], row["_role"]),
         )
+env.cr.execute(
+    "CREATE TABLE ou_g3_pos_hr_rescue AS SELECT %s AS config_id, %s AS employee_id",
+    (session_config.id, rescuer_employee.id),
+)
 env.cr.commit()

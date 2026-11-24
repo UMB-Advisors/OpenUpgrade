@@ -11,7 +11,8 @@ def _pos_config_employee_roles(env):
     the company log in as cashier when the basic list is empty; 20.0 only lets
     listed employees in and expects one list per employee. 19.0 also let the
     employee of the user who opened the session in as cashier, which 20.0 loads
-    with no role: list them as cashier for the sessions still open"""
+    with no role: list them as cashier for the sessions still open (not rescue
+    sessions, which 19.0 skips when it picks the session's user)"""
     cr = env.cr
     openupgrade.logged_query(
         cr,
@@ -58,6 +59,7 @@ def _pos_config_employee_roles(env):
                 AND employee.company_id = config.company_id
                 AND employee.active
             WHERE config.module_pos_hr AND session.state != 'closed'
+                AND NOT COALESCE(session.rescue, FALSE)
         )
         EXCEPT
         SELECT pos_config_id, hr_employee_id FROM pos_hr_manager_employee_hr_employee

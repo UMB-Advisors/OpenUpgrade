@@ -60,3 +60,17 @@ class TestPosHrMigration(TransactionCase):
             for row in allowed._load_pos_data_read(allowed, config)
         }
         self.assertEqual(roles.get(employee_id), ROLES[role])
+
+    def test_rescue_session_user(self):
+        """the user of a rescue session was not the session's user in 19.0:
+        their employee gets no role"""
+        self.env.cr.execute("SELECT config_id, employee_id FROM ou_g3_pos_hr_rescue")
+        config_id, employee_id = self.env.cr.fetchone()
+        config = self.env["pos.config"].browse(config_id)
+        listed = (
+            config.supervised_employee_ids
+            | config.restrictive_employee_ids
+            | config.cashier_employee_ids
+            | config.manager_employee_ids
+        )
+        self.assertNotIn(employee_id, listed.ids)
