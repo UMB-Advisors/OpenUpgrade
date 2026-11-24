@@ -192,6 +192,8 @@ def merge_leave_types(env):
             count_as,
             name,
         )
+    # resource_calendar_selectable is stored, computed from count_as: where count_as
+    # changes here, recompute it; elsewhere keep it (the data may set it explicitly)
     openupgrade.logged_query(
         cr,
         f"""
@@ -199,7 +201,12 @@ def merge_leave_types(env):
         SET name = lt.name, sequence = lt.sequence, color = lt.color,
             active = lt.active,
             count_as = CASE WHEN lt.time_type = 'other' THEN 'working_time'
-                ELSE 'absence' END
+                ELSE 'absence' END,
+            resource_calendar_selectable = CASE
+                WHEN we.count_as IS DISTINCT FROM CASE
+                    WHEN lt.time_type = 'other' THEN 'working_time' ELSE 'absence' END
+                THEN lt.time_type = 'other'
+                ELSE we.resource_calendar_selectable END
         FROM hr_leave_type lt
         WHERE lt.id = we."{LEAVE_TYPE_ID}"
         """,

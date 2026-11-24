@@ -71,6 +71,23 @@ class TestHrHolidaysMigration(TransactionCase):
         attendance = self.env.ref("hr_work_entry.generic_work_entry_type_attendance")
         self.assertFalse(attendance.time_off_selectable)
 
+    def test_merged_types_selectable(self):
+        """Test that a type whose count_as the merge changes is not selectable in
+        working schedules as an absence, and that other types keep their value"""
+        changed = self.env["hr.work.entry.type"].search(
+            [
+                ("code", "in", ("AESICKLEAVE50", "AESICKLEAVE0")),
+                ("count_as", "=", "absence"),
+            ]
+        )
+        self.assertFalse(any(changed.mapped("resource_calendar_selectable")))
+        credit = self.env.ref(
+            "hr_work_entry.l10n_be_work_entry_type_credit_time", False
+        )
+        if credit:
+            self.assertEqual(credit.count_as, "absence")
+            self.assertTrue(credit.resource_calendar_selectable)
+
     def test_request_duration(self):
         """Test the duration of time off requested in hours and half days"""
         leaves = self.env["hr.leave"].search([("name", "=like", "OU HL %")])
