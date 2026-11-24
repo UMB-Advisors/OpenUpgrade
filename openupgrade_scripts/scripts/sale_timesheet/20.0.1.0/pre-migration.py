@@ -1,15 +1,24 @@
 # Copyright 2026 UMB Advisors
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
+import re
+
 from openupgradelib import openupgrade
 
-_billable_type_keys = [
-    ("billable_fixed", "02_billable_fixed"),
-    ("billable_time", "04_billable_time"),
-    ("billable_milestones", "06_billable_milestones"),
-    ("billable_manual", "08_billable_manual"),
-    ("non_billable", "09_non_billable"),
-]
+_billable_type_keys = {
+    "billable_fixed": "02_billable_fixed",
+    "billable_time": "04_billable_time",
+    "billable_milestones": "06_billable_milestones",
+    "billable_manual": "08_billable_manual",
+    "non_billable": "09_non_billable",
+}
+# a billable_type leaf of a saved domain: field, operator, then a quoted value or
+# a list or tuple of them
+_billable_type_leaf = re.compile(
+    r"""(['"])billable_type\1\s*,\s*(['"])[^'"]*\2\s*,\s*"""
+    r"""(?:\[[^\]]*\]|\([^)]*\)|(['"])[^'"]*\3)"""
+)
+_quoted_key = re.compile(r"""(['"])(\w+)\1""")
 
 
 def _fill_reinvoice_move_id(env):
@@ -61,17 +70,27 @@ def _saved_filters(env):
             ("account.analytic.line", "timesheet_invoice_type", "billable_type"),
         ],
     )
-    for old, new in _billable_type_keys:
-        openupgrade.logged_query(
-            env.cr,
-            """
-            UPDATE ir_filters
-            SET domain = regexp_replace(domain, %(old)s, %(new)s, 'g')
-            WHERE model_id = 'account.analytic.line'
-                AND domain ~ 'billable_type' AND domain ~ %(old)s
-            """,
-            {"old": rf"""(['"]){old}(['"])""", "new": rf"\1{new}\2"},
+    env.cr.execute(
+        """
+        SELECT id, domain FROM ir_filters
+        WHERE model_id = 'account.analytic.line' AND domain ~ 'billable_type'
+        """
+    )
+    for filter_id, domain in env.cr.fetchall():
+        # only the values of billable_type leaves: another field may hold the same word
+        new_domain = _billable_type_leaf.sub(
+            lambda leaf: _quoted_key.sub(
+                lambda key: key[1] + _billable_type_keys.get(key[2], key[2]) + key[1],
+                leaf[0],
+            ),
+            domain,
         )
+        if new_domain != domain:
+            openupgrade.logged_query(
+                env.cr,
+                "UPDATE ir_filters SET domain = %s WHERE id = %s",
+                (new_domain, filter_id),
+            )
 
 
 @openupgrade.migrate()

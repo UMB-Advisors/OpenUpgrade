@@ -85,3 +85,12 @@ class TestSaleTimesheetMigration(TransactionCase):
                 aggregates=["__count"],
             )
         self.assertIn(self.invoiced, Line.search(safe_eval(billed.domain)))
+        # only the values of the billing type change
+        mixed = Filter.search(
+            [("name", "=", "OU v19 billed, description not a billing type")]
+        )
+        self.assertEqual(
+            mixed.domain,
+            "[('billable_type', 'in', ['04_billable_time', '09_non_billable']), "
+            "('name', '!=', 'non_billable')]",
+        )

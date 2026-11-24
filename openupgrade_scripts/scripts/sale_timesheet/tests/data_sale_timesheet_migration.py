@@ -55,6 +55,12 @@ env["ir.filters"].create(
             "domain": "[('timesheet_invoice_type', '=', 'billable_time')]",
             "context": "{'group_by': ['timesheet_invoice_type']}",
         },
+        {
+            "name": "OU v19 billed, description not a billing type",
+            "model_id": "account.analytic.line",
+            "domain": "[('timesheet_invoice_type', 'in', ['billable_time', "
+            "'non_billable']), ('name', '!=', 'non_billable')]",
+        },
     ]
 )
 env.cr.commit()
