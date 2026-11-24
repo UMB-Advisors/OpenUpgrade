@@ -1,0 +1,17 @@
+<?xml version='1.0' encoding='utf-8'?>
+<odoo>
+  <!-- the time off settings that 20.0 writes on hr_work_entry.* types are left out:
+       post-migration copies the ones of the merged 19.0 leave types -->
+  <record id="mail_act_leave_allocation_approval" model="mail.activity.type">
+    <field name="icon">light_mode</field>
+  </record>
+  <record id="mail_act_leave_allocation_second_approval" model="mail.activity.type">
+    <field name="icon">light_mode</field>
+  </record>
+  <record id="mail_act_leave_approval" model="mail.activity.type">
+    <field name="icon">light_mode</field>
+  </record>
+  <record id="mail_act_leave_second_approval" model="mail.activity.type">
+    <field name="icon">light_mode</field>
+  </record>
+</odoo>
