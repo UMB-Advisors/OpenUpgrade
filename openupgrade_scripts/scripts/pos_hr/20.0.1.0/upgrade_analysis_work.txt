@@ -12,7 +12,11 @@ pos_hr       / pos.config               / supervised_employee_ids (many2many): N
 # restrictive, basic (minus managers and restrictive) cashier. 19.0 lets every
 # active employee of the company log in as cashier when the basic list is empty;
 # 20.0 only lets listed employees in, so on registers using employees those are
-# listed as cashier. 20.0 restrictive is the nearest to 19.0 minimal: both sell
+# listed as cashier. 19.0 also lets the employee of the user who opened the
+# session in as cashier, which 20.0 loads with no role: for the sessions still
+# open, that employee is listed as cashier. After the upgrade, a user who opens a
+# session must have an employee in a list, as in any 20.0 database.
+# 20.0 restrictive is the nearest to 19.0 minimal: both sell
 # and take payments but cannot refund (19.0 minimal only lost negative
 # quantities, 20.0 restrictive also cannot discount, split or cancel orders).
 # supervised (payments approved by a higher level) is new and stays empty

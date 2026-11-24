@@ -42,3 +42,21 @@ class TestPosHrMigration(TransactionCase):
             for i, first in enumerate(lists):
                 for second in lists[i + 1 :]:
                     self.assertFalse(first & second, config.name)
+
+    def test_session_seller(self):
+        """the employee of the user who opened a session still open keeps the
+        19.0 cashier role"""
+        self.env.cr.execute(
+            "SELECT config_id, employee_id, role FROM ou_g3_pos_hr_session"
+        )
+        config_id, employee_id, role = self.env.cr.fetchone()
+        self.assertEqual(role, "cashier")
+        config = self.env["pos.config"].browse(config_id)
+        allowed = self.env["hr.employee"].search(
+            config._employee_domain(config.current_user_id.id)
+        )
+        roles = {
+            row["id"]: row["_role"]
+            for row in allowed._load_pos_data_read(allowed, config)
+        }
+        self.assertEqual(roles.get(employee_id), ROLES[role])

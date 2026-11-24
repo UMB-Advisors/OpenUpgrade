@@ -9,7 +9,9 @@ def _pos_config_employee_roles(env):
     restrictive (supervised is new). 19.0 gives an employee the manager role
     before the minimal one before the cashier one, and lets every employee of
     the company log in as cashier when the basic list is empty; 20.0 only lets
-    listed employees in and expects one list per employee"""
+    listed employees in and expects one list per employee. 19.0 also let the
+    employee of the user who opened the session in as cashier, which 20.0 loads
+    with no role: list them as cashier for the sessions still open"""
     cr = env.cr
     openupgrade.logged_query(
         cr,
@@ -47,6 +49,15 @@ def _pos_config_employee_roles(env):
                 SELECT FROM pos_hr_basic_employee_hr_employee basic
                 WHERE basic.pos_config_id = config.id
             )
+            UNION
+            SELECT config.id, employee.id
+            FROM pos_session session
+            JOIN pos_config config ON config.id = session.config_id
+            JOIN hr_employee employee
+                ON employee.user_id = session.user_id
+                AND employee.company_id = config.company_id
+                AND employee.active
+            WHERE config.module_pos_hr AND session.state != 'closed'
         )
         EXCEPT
         SELECT pos_config_id, hr_employee_id FROM pos_hr_manager_employee_hr_employee
