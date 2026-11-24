@@ -27,4 +27,14 @@ env["fleet.vehicle.log.services"].create(
         "date": "2025-03-04",
     }
 )
+# v19's "Planned for Change" filter, saved as a favorite
+env["ir.filters"].create(
+    {
+        "name": "OU v19 planned for change",
+        "model_id": "fleet.vehicle",
+        "domain": "['|', '&', ('vehicle_type', '=', 'bike'), "
+        "('plan_to_change_bike', '=', True), '&', ('vehicle_type', '=', 'car'), "
+        "('plan_to_change_car', '=', True)]",
+    }
+)
 env.cr.commit()

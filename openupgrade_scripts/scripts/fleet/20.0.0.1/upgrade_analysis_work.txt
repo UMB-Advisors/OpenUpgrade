@@ -16,7 +16,7 @@ fleet        / fleet.vehicle            / plan_to_change_bike (boolean) : DEL
 fleet        / fleet.vehicle            / plan_to_change_car (boolean)  : DEL
 fleet        / fleet.vehicle            / plan_to_change_vehicle (boolean): NEW
 
-# DONE: pre-migration fills it from the flag of the vehicle's own type (plan_to_change_car for a car, plan_to_change_bike for a bike), which is the one v19 showed and filtered on; a flag of the other type was never visible and is not carried over
+# DONE: pre-migration fills it from the flag of the vehicle's own type (plan_to_change_car for a car, plan_to_change_bike for a bike), which is the one v19 showed and filtered on; a flag of the other type was never visible and is not carried over. Saved filters and exports on either flag are pointed to it (rename_field_references)
 
 fleet        / fleet.vehicle            / transmission (selection)      : selection_keys added: [semi_automatic] (most likely nothing to do)
 

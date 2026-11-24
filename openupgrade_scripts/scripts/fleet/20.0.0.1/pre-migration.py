@@ -12,7 +12,9 @@ def _fill_plan_to_change_vehicle(env):
     """
     v19 kept one flag per vehicle type and only showed and filtered on the one of the
     vehicle's own type, v20 has one flag. A flag of the other type was never visible,
-    so it is not carried over.
+    so it is not carried over. Saved filters and exports name the old flags: they
+    name the new one, and the vehicle type conditions of v19's "Planned for Change"
+    keep their meaning.
     """
     openupgrade.logged_query(
         env.cr, "ALTER TABLE fleet_vehicle ADD COLUMN plan_to_change_vehicle BOOLEAN"
@@ -29,6 +31,13 @@ def _fill_plan_to_change_vehicle(env):
         FROM fleet_vehicle_model model
         WHERE model.id = vehicle.model_id
         """,
+    )
+    openupgrade.rename_field_references(
+        env,
+        [
+            ("fleet.vehicle", "plan_to_change_car", "plan_to_change_vehicle"),
+            ("fleet.vehicle", "plan_to_change_bike", "plan_to_change_vehicle"),
+        ],
     )
 
 

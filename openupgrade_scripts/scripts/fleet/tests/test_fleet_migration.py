@@ -1,6 +1,7 @@
 from datetime import date
 
 from odoo.tests import TransactionCase
+from odoo.tools.safe_eval import safe_eval
 
 from odoo.addons.openupgrade_framework import openupgrade_test
 
@@ -43,4 +44,20 @@ class TestFleetMigration(TransactionCase):
         self.assertEqual(
             self.env.ref("fleet.mail_act_fleet_contract_to_renew").icon,
             "directions_car",
+        )
+
+    def test_saved_filter(self):
+        """a favorite on the v19 flags filters on the v20 one"""
+        favorite = (
+            self.env["ir.filters"]
+            .with_context(active_test=False)
+            .search([("name", "=", "OU v19 planned for change")])
+        )
+        self.assertNotIn("plan_to_change_car", favorite.domain)
+        self.assertNotIn("plan_to_change_bike", favorite.domain)
+        vehicles = self.env["fleet.vehicle"].search(
+            safe_eval(favorite.domain) + [("license_plate", "like", "OU-")]
+        )
+        self.assertEqual(
+            sorted(vehicles.mapped("license_plate")), ["OU-BIKE-PLAN", "OU-CAR-PLAN"]
         )
