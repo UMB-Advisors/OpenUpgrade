@@ -1,0 +1,136 @@
+# Copyright 2026 UMB Advisors
+# License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
+import logging
+
+from openupgradelib import openupgrade
+from psycopg2 import sql
+
+_logger = logging.getLogger(__name__)
+
+LEAVE_TYPE_ID = openupgrade.get_legacy_name("leave_type_id")
+
+
+def overtime_compensation(env):
+    """In 19.0, approved overtime lines compensable as leave made a balance, from which
+    leaves and allocations of the types with overtime_deductible were deducted. In 20.0
+    time rules credit overtime to allocations of their allocation_type_id, which must
+    require an allocation.
+
+    The first deductible type (sequence, id) becomes that type: it now requires an
+    allocation, and each employee gets an approved allocation of the compensable
+    overtime that was not converted into allocations; leaves of that type taken
+    from the balance are then taken from the allocation, so that what remains is
+    the 19.0 balance. The 19.0 default rule, if compensable, credits its type."""
+    cr = env.cr
+    cr.execute(
+        sql.SQL(
+            """
+            SELECT lt.id, we.id, lt.requires_allocation
+            FROM hr_leave_type lt
+            JOIN hr_work_entry_type we ON we.{leave_type_id} = lt.id
+            WHERE lt.overtime_deductible
+            ORDER BY lt.sequence, lt.id
+            """
+        ).format(leave_type_id=sql.Identifier(LEAVE_TYPE_ID))
+    )
+    types = cr.fetchall()
+    if not types:
+        return
+    leave_type_id, type_id, requires_allocation = types[0]
+    if len(types) > 1:
+        _logger.warning(
+            "Several time off types deducted extra hours: banked overtime goes to "
+            "the allocations of work entry type %s only",
+            type_id,
+        )
+    cr.execute(
+        """
+        SELECT line.employee_id, sum(line.manual_duration)
+            - COALESCE((
+                SELECT sum(alloc.number_of_hours_display)
+                FROM hr_leave_allocation alloc
+                JOIN hr_leave_type lt ON lt.id = alloc.holiday_status_id
+                WHERE alloc.employee_id = line.employee_id AND lt.overtime_deductible
+                    AND alloc.state IN ('confirm', 'validate', 'validate1')
+            ), 0)
+            - COALESCE((
+                SELECT sum(leave.number_of_hours)
+                FROM hr_leave leave
+                JOIN hr_leave_type lt ON lt.id = leave.holiday_status_id
+                WHERE leave.employee_id = line.employee_id AND lt.overtime_deductible
+                    AND NOT lt.requires_allocation AND lt.id != %(lt)s
+                    AND leave.state NOT IN ('refuse', 'cancel')
+            ), 0),
+            LEAST(min(line.date), (
+                SELECT min(leave.request_date_from) FROM hr_leave leave
+                WHERE leave.employee_id = line.employee_id
+                    AND leave.holiday_status_id = %(lt)s
+            ))
+        FROM hr_attendance_overtime_line line
+        WHERE line.compensable_as_leave AND line.status = 'approved'
+        GROUP BY line.employee_id
+        """,
+        {"lt": leave_type_id},
+    )
+    balances = [row for row in cr.fetchall() if row[1] > 0]
+    if not requires_allocation:
+        openupgrade.logged_query(
+            cr,
+            "UPDATE hr_work_entry_type SET requires_allocation = TRUE WHERE id = %s",
+            (type_id,),
+        )
+    allocations = (
+        env["hr.leave.allocation"]
+        .with_context(tracking_disable=True, mail_notrack=True)
+        .create(
+            [
+                {
+                    "name": env._("Extra hours banked in 19.0"),
+                    "employee_id": employee_id,
+                    "work_entry_type_id": type_id,
+                    "date_from": date_from,
+                    "number_of_hours": hours,
+                }
+                for employee_id, hours, date_from in balances
+            ]
+        )
+    )
+    allocations._action_validate()
+    openupgrade.logged_query(
+        cr,
+        """
+        UPDATE hr_time_rule rule
+        SET leave_compensation_rate = 1.0, allocation_type_id = %s
+        FROM ir_model_data new_imd, ir_model_data old_imd,
+            hr_attendance_overtime_rule old
+        WHERE new_imd.module = 'hr_work_entry'
+            AND new_imd.name = 'hr_time_rule_employee_schedule'
+            AND new_imd.model = 'hr.time.rule' AND rule.id = new_imd.res_id
+            AND old_imd.module = 'hr_attendance'
+            AND old_imd.name = 'hr_attendance_overtime_employee_schedule_rule'
+            AND old_imd.model = 'hr.attendance.overtime.rule'
+            AND old.id = old_imd.res_id AND old.compensable_as_leave
+        """,
+        (type_id,),
+    )
+    cr.execute(
+        """
+        SELECT count(*) FROM hr_attendance_overtime_rule rule
+        WHERE rule.compensable_as_leave AND rule.id NOT IN (
+            SELECT res_id FROM ir_model_data
+            WHERE module = 'hr_attendance'
+                AND name = 'hr_attendance_overtime_employee_schedule_rule')
+        """
+    )
+    (count,) = cr.fetchone()
+    if count:
+        _logger.warning(
+            "%s other overtime rules gave extra hours back as time off: set the rate "
+            "and type to allocate on the equivalent time rules",
+            count,
+        )
+
+
+@openupgrade.migrate()
+def migrate(env, version):
+    overtime_compensation(env)
