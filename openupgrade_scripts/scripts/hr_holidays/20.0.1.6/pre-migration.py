@@ -156,11 +156,11 @@ def merge_leave_types(env):
         cr,
         f"""
         INSERT INTO hr_work_entry_type (
-            name, code, display_code, color, sequence, active, country_id, count_as,
-            amount_rate, resource_calendar_selectable, create_uid, create_date,
-            write_uid, write_date, "{LEAVE_TYPE_ID}")
+            name, code, display_code, external_code, color, sequence, active,
+            country_id, count_as, amount_rate, resource_calendar_selectable,
+            create_uid, create_date, write_uid, write_date, "{LEAVE_TYPE_ID}")
         SELECT lt.name, COALESCE(we.code, 'LEAVE') || '_' || lt.id, we.display_code,
-            lt.color, lt.sequence, lt.active, lt.country_id,
+            we.external_code, lt.color, lt.sequence, lt.active, lt.country_id,
             CASE WHEN lt.time_type = 'other' THEN 'working_time' ELSE 'absence' END,
             COALESCE(we.amount_rate, 1.0), lt.time_type = 'other', lt.create_uid,
             lt.create_date, lt.write_uid, lt.write_date, lt.id
@@ -211,9 +211,10 @@ def merge_leave_types(env):
         WHERE lt.id = we."{LEAVE_TYPE_ID}"
         """,
     )
+    # as _check_code_unicity, which searches active types only
     cr.execute(
         """
-        SELECT code, country_id FROM hr_work_entry_type
+        SELECT code, country_id FROM hr_work_entry_type WHERE active
         GROUP BY code, country_id HAVING count(*) > 1
         """
     )

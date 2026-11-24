@@ -25,6 +25,31 @@ user = env["res.users"].create(
 employee = env["hr.employee"].create({"name": "OU HL Employee", "user_id": user.id})
 env["ir.default"].set("hr.leave", "holiday_status_id", hours_type.id, user_id=user.id)
 
+if "work_entry_type_id" in LeaveType._fields:
+    WorkEntryType = env["hr.work.entry.type"]
+    # two leave types on one work entry type exported to a third party
+    vendor_sick = WorkEntryType.create(
+        {
+            "name": "OU HL Vendor Sick",
+            "code": "OUHLSICK",
+            "external_code": "VENDOR_SICK",
+            "is_leave": True,
+        }
+    )
+    for name in ("OU HL Sick A", "OU HL Sick B"):
+        LeaveType.create(
+            {
+                "name": name,
+                "requires_allocation": False,
+                "work_entry_type_id": vendor_sick.id,
+            }
+        )
+    # an archived type and the active type replacing it, with the same code
+    WorkEntryType.create(
+        {"name": "OU HL Old", "code": "OUHLDUP", "is_leave": True}
+    ).active = False
+    WorkEntryType.create({"name": "OU HL New", "code": "OUHLDUP", "is_leave": True})
+
 Leave = env["hr.leave"].with_context(leave_skip_state_check=True)
 for name, leave_type, values in (
     (

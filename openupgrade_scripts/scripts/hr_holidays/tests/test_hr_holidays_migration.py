@@ -88,6 +88,29 @@ class TestHrHolidaysMigration(TransactionCase):
             self.assertEqual(credit.count_as, "absence")
             self.assertTrue(credit.resource_calendar_selectable)
 
+    def test_cloned_types(self):
+        """Test that a leave type sharing a work entry type gets a copy of it, with
+        its external code"""
+        first, second = self._type("OU HL Sick A"), self._type("OU HL Sick B")
+        if not first:
+            self.skipTest("no work entry types in 19.0")
+        self.assertNotEqual(second, first)
+        self.assertIn("OUHLSICK_", first.code + second.code)
+        self.assertEqual(
+            (first + second).mapped("external_code"), ["VENDOR_SICK", "VENDOR_SICK"]
+        )
+
+    def test_archived_duplicate_code(self):
+        """Test that an archived type and its active replacement keep their code"""
+        types = (
+            self.env["hr.work.entry.type"]
+            .with_context(active_test=False)
+            .search([("code", "=", "OUHLDUP")])
+        )
+        if not types:
+            self.skipTest("no work entry types in 19.0")
+        self.assertEqual(sorted(types.mapped("active")), [False, True])
+
     def test_request_duration(self):
         """Test the duration of time off requested in hours and half days"""
         leaves = self.env["hr.leave"].search([("name", "=like", "OU HL %")])
