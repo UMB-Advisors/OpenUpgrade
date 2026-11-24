@@ -4,7 +4,10 @@ model purchase.order.group (moved to purchase_alternative)
 # DONE: pre-migration: when v19 used alternatives (the setting was on, or
 # purchase.order.group has records), purchase_alternative is set to install; it is not
 # auto_install, without it the alternative RFQs are lost. Installing it moves the
-# xmlids of the model and of its fields
+# xmlids of the model and of its fields. NOT DONE: users added to the group directly
+# (it has no privilege, so only from the technical groups list) while the setting was
+# off and no alternative exists do not trigger the install; they lose the
+# Alternatives tab until purchase_alternative is installed from the settings
 
 obsolete model purchase.requisition.alternative.warning [transient]
 obsolete model purchase.requisition.create.alternative [transient]
