@@ -20,7 +20,10 @@ def overtime_compensation(env):
     allocation, and each employee gets an approved allocation of the compensable
     overtime that was not converted into allocations; leaves of that type taken
     from the balance are then taken from the allocation, so that what remains is
-    the 19.0 balance. The 19.0 default rule, if compensable, credits its type."""
+    the 19.0 balance, negative included. Each attendance credited is logged as the
+    time rules log what they credit, so that editing or deleting it reverses its
+    credit, as editing or deleting it in 19.0 changed the balance. The 19.0 default
+    rule, if compensable, credits its type."""
     cr = env.cr
     cr.execute(
         sql.SQL(
@@ -72,16 +75,19 @@ def overtime_compensation(env):
         """,
         {"lt": leave_type_id},
     )
-    balances = [row for row in cr.fetchall() if row[1] > 0]
+    balances = cr.fetchall()
     if not requires_allocation:
         openupgrade.logged_query(
             cr,
             "UPDATE hr_work_entry_type SET requires_allocation = TRUE WHERE id = %s",
             (type_id,),
         )
+    # time_rule_deduction: a balance may be negative, as time rules make them
     allocations = (
         env["hr.leave.allocation"]
-        .with_context(tracking_disable=True, mail_notrack=True)
+        .with_context(
+            tracking_disable=True, mail_notrack=True, time_rule_deduction=True
+        )
         .create(
             [
                 {
@@ -96,6 +102,7 @@ def overtime_compensation(env):
         )
     )
     allocations._action_validate()
+    _log_attendance_credits(env, allocations)
     openupgrade.logged_query(
         cr,
         """
@@ -129,6 +136,40 @@ def overtime_compensation(env):
             "and type to allocate on the equivalent time rules",
             count,
         )
+
+
+def _log_attendance_credits(env, allocations):
+    """Log the overtime of each attendance (an overtime line starts at its check in)
+    on the allocation, in days of the allocation"""
+    allocation_by_employee = {alloc.employee_id.id: alloc for alloc in allocations}
+    if not allocation_by_employee:
+        return
+    env.cr.execute(
+        """
+        SELECT line.employee_id, att.id, sum(line.manual_duration)
+        FROM hr_attendance_overtime_line line
+        JOIN hr_attendance att ON att.employee_id = line.employee_id
+            AND att.check_in = line.time_start
+        WHERE line.compensable_as_leave AND line.status = 'approved'
+            AND line.employee_id IN %s
+        GROUP BY line.employee_id, att.id
+        """,
+        (tuple(allocation_by_employee),),
+    )
+    vals = []
+    for employee_id, attendance_id, hours in env.cr.fetchall():
+        allocation = allocation_by_employee[employee_id]
+        hours_per_day = allocation._get_employee_hours_per_day()
+        if hours and hours_per_day:
+            vals.append(
+                {
+                    "res_model": "hr.attendance",
+                    "res_id": attendance_id,
+                    "allocation_id": allocation.id,
+                    "days": hours / hours_per_day,
+                }
+            )
+    env["hr.time.rule.allocation.log"].sudo().create(vals)
 
 
 @openupgrade.migrate()

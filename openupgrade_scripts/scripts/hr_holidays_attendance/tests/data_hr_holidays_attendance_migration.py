@@ -38,4 +38,25 @@ env["hr.leave"].with_context(leave_skip_state_check=True).create(
 )
 balance = employee._get_deductible_employee_overtime()[employee]
 assert balance == 1.0, balance
+
+# an employee owing 2 hours: approved compensable overtime of -2 hours
+debtor = env["hr.employee"].create({"name": "OU HLA Debtor", "tz": "UTC"})
+debtor.version_id.write(
+    {
+        "ruleset_id": env.ref("hr_attendance.hr_attendance_default_ruleset").id,
+        "date_version": "2026-09-01",
+    }
+)
+env["hr.attendance"].create(
+    {
+        "employee_id": debtor.id,
+        "check_in": "2026-10-05 07:00:00",
+        "check_out": "2026-10-05 18:00:00",
+    }
+)
+lines = env["hr.attendance.overtime.line"].search([("employee_id", "=", debtor.id)])
+lines.write({"compensable_as_leave": True, "status": "approved", "manual_duration": 0})
+lines[:1].write({"manual_duration": -2.0})
+balance = debtor._get_deductible_employee_overtime()[debtor]
+assert balance == -2.0, balance
 env.cr.commit()
