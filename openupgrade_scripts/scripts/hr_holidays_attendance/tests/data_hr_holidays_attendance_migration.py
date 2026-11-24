@@ -129,4 +129,70 @@ for name, leave_type in (
     lines.write({"status": "refused"})
     balance = owing._get_deductible_employee_overtime()[owing]
     assert balance == -1.0, balance
+
+# an employee owing 1 hour whose leave has no request date (set by SQL or RPC): no date
+# to start its allocation from
+nodate = env["hr.employee"].create({"name": "OU HLA No Date", "tz": "UTC"})
+nodate.version_id.write(
+    {
+        "ruleset_id": env.ref("hr_attendance.hr_attendance_default_ruleset").id,
+        "date_version": "2026-09-01",
+    }
+)
+env["hr.attendance"].create(
+    {
+        "employee_id": nodate.id,
+        "check_in": "2026-10-05 07:00:00",
+        "check_out": "2026-10-05 18:00:00",
+    }
+)
+lines = env["hr.attendance.overtime.line"].search([("employee_id", "=", nodate.id)])
+lines.write({"compensable_as_leave": True, "status": "approved", "manual_duration": 0})
+lines[:1].write({"manual_duration": 1.0})
+leave = (
+    env["hr.leave"]
+    .with_context(leave_skip_state_check=True)
+    .create(
+        {
+            "name": "OU HLA undated leave",
+            "employee_id": nodate.id,
+            "holiday_status_id": other_type.id,
+            "request_date_from": "2026-10-12",
+            "request_date_to": "2026-10-12",
+            "request_hour_from": 9.0,
+            "request_hour_to": 10.0,
+        }
+    )
+)
+lines.write({"status": "refused"})
+env.cr.execute(
+    "UPDATE hr_leave SET request_date_from = NULL WHERE id = %s", (leave.id,)
+)
+leave.invalidate_recordset()
+assert not leave.request_date_from and leave.number_of_hours == 1.0, (
+    leave.number_of_hours
+)
+balance = nodate._get_deductible_employee_overtime()[nodate]
+assert balance == -1.0, balance
+
+# two attendances with one check in (the open one does not overlap the closed one), and
+# 2 hours of approved overtime starting there
+twin = env["hr.employee"].create({"name": "OU HLA Twin", "tz": "UTC"})
+twin.version_id.write(
+    {
+        "ruleset_id": env.ref("hr_attendance.hr_attendance_default_ruleset").id,
+        "date_version": "2026-09-01",
+    }
+)
+env["hr.attendance"].create({"employee_id": twin.id, "check_in": "2026-10-12 08:00:00"})
+env["hr.attendance"].create(
+    {
+        "employee_id": twin.id,
+        "check_in": "2026-10-12 08:00:00",
+        "check_out": "2026-10-12 19:00:00",
+    }
+)
+lines = env["hr.attendance.overtime.line"].search([("employee_id", "=", twin.id)])
+lines.write({"compensable_as_leave": True, "status": "approved", "manual_duration": 0})
+lines[:1].write({"manual_duration": 2.0})
 env.cr.commit()

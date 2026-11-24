@@ -24,7 +24,11 @@ def overtime_compensation(env):
     the 19.0 balance, negative included. Each attendance credited is logged as the
     time rules log what they credit, so that editing or deleting it reverses its
     credit, as editing or deleting it in 19.0 changed the balance. The 19.0 default
-    rule, if compensable, credits its type."""
+    rule, if compensable, credits its type.
+
+    Hours reserved by a deductible allocation still to approve (confirm, validate1)
+    are taken from the balance as in 19.0; refusing that allocation does not give
+    them back, as 20.0 has no overtime balance to restore them to."""
     cr = env.cr
     cr.execute(
         sql.SQL(
@@ -133,8 +137,10 @@ def overtime_compensation(env):
                     "name": env._("Extra hours banked in 19.0"),
                     "employee_id": employee_id,
                     "work_entry_type_id": type_id,
-                    "date_from": date_from,
                     "number_of_hours": hours,
+                    # no date at all (a leave without request date, set by SQL or
+                    # RPC) leaves the required date_from to its default, today
+                    **({"date_from": date_from} if date_from else {}),
                 }
                 for employee_id, hours, date_from in balances
             ]
@@ -185,13 +191,20 @@ def _log_attendance_credits(env, allocations):
         return
     env.cr.execute(
         """
-        SELECT line.employee_id, att.id, sum(line.manual_duration)
-        FROM hr_attendance_overtime_line line
-        JOIN hr_attendance att ON att.employee_id = line.employee_id
-            AND att.check_in = line.time_start
-        WHERE line.compensable_as_leave AND line.status = 'approved'
-            AND line.employee_id IN %s
-        GROUP BY line.employee_id, att.id
+        SELECT line.employee_id, line.attendance_id, sum(line.manual_duration)
+        FROM (
+            -- attendances may share a check in (an open one does not overlap):
+            -- credit each line to one of them, the closed one that made it
+            SELECT DISTINCT ON (line.id) line.id, line.employee_id,
+                line.manual_duration, att.id AS attendance_id
+            FROM hr_attendance_overtime_line line
+            JOIN hr_attendance att ON att.employee_id = line.employee_id
+                AND att.check_in = line.time_start
+            WHERE line.compensable_as_leave AND line.status = 'approved'
+                AND line.employee_id IN %s
+            ORDER BY line.id, att.check_out IS NULL, att.id
+        ) line
+        GROUP BY line.employee_id, line.attendance_id
         """,
         (tuple(allocation_by_employee),),
     )

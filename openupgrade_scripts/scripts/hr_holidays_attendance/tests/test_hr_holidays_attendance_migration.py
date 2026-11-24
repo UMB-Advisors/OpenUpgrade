@@ -105,6 +105,35 @@ class TestHrHolidaysAttendanceMigration(TransactionCase):
         self.assertEqual(len(allocation), 1)
         self.assertAlmostEqual(allocation.number_of_hours, 0.0)
 
+    def test_leave_without_date(self):
+        """Test that a debt whose only leave has no date still upgrades, from today"""
+        employee = self.env["hr.employee"].search([("name", "=", "OU HLA No Date")])
+        allocation = self.env["hr.leave.allocation"].search(
+            [("employee_id", "=", employee.id)]
+        )
+        self.assertEqual(len(allocation), 1)
+        self.assertAlmostEqual(allocation.number_of_hours, -1.0)
+        self.assertTrue(allocation.date_from)
+
+    def test_attendances_with_one_check_in(self):
+        """Test that overtime is logged once, on the closed attendance, when two
+        attendances share the check in"""
+        employee = self.env["hr.employee"].search([("name", "=", "OU HLA Twin")])
+        allocation = self.env["hr.leave.allocation"].search(
+            [("employee_id", "=", employee.id)]
+        )
+        closed = self.env["hr.attendance"].search(
+            [("employee_id", "=", employee.id), ("check_out", "!=", False)]
+        )
+        logs = self.env["hr.time.rule.allocation.log"].search(
+            [("allocation_id", "=", allocation.id)]
+        )
+        self.assertEqual(len(logs), 1)
+        self.assertEqual((logs.res_model, logs.res_id), ("hr.attendance", closed.id))
+        self.assertAlmostEqual(
+            logs.days, 2.0 / allocation._get_employee_hours_per_day()
+        )
+
     def test_attendance_correction(self):
         """Test that correcting an attendance credits its new overtime in place of
         what it banked in 19.0, not on top of it"""
