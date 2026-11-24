@@ -60,8 +60,8 @@ def _loyalty_card_balance(env):
     it, and sets it without history for generated coupons, gift cards and
     manual edits: add one line per card that brings the history to the 19.0
     balance, dated when the card was created (no history) or last written.
-    Points show with 2 decimals: compare the rounded balances, so that a
-    difference smaller than 0.01 that changes the shown balance is kept"""
+    Any difference above float noise is kept in full, also one smaller than
+    0.01: 20.0 sums the history unrounded"""
     openupgrade.logged_query(
         env.cr,
         """
@@ -80,8 +80,7 @@ def _loyalty_card_balance(env):
             SELECT card_id, SUM(issued - used) AS balance
             FROM loyalty_history GROUP BY card_id
         ) history ON history.card_id = card.id
-        WHERE ROUND(COALESCE(card.points, 0)::numeric, 2)
-            <> ROUND(COALESCE(history.balance, 0)::numeric, 2)
+        WHERE ABS(COALESCE(card.points, 0) - COALESCE(history.balance, 0)) > 1e-6
         """,
     )
 

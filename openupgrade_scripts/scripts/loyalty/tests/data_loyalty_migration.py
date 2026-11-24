@@ -34,6 +34,10 @@ card_d.points = 3
 card_e = Card.create({"program_id": loyalty.id, "code": "OU-G3-E"})
 History.create({"card_id": card_e.id, "description": "OU G3 award", "issued": 1.004})
 card_e.points = 1.006
+# a balance written less than 0.01 over the history, with the same rounded value
+card_f = Card.create({"program_id": loyalty.id, "code": "OU-G3-F"})
+History.create({"card_id": card_f.id, "description": "OU G3 award", "issued": 0.996})
+card_f.points = 1.004
 env.flush_all()
 env.cr.execute(
     "CREATE TABLE ou_g3_loyalty_points AS SELECT id, points FROM loyalty_card"
