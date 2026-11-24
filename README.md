@@ -12,6 +12,16 @@
 
 OpenUpgrade
 
+## Preview branch: not upstream-reviewed
+
+This is `20.0-preview`, a preview of OpenUpgrade 19.0 to 20.0 migration scripts that the OCA
+has not reviewed or merged. It combines open pull requests, other contributors' branches and
+scripts of our own. See [PREVIEW.md](PREVIEW.md) for the per-module coverage table (scripts,
+author and provenance, test basis), the known gaps and how to report problems.
+
+Always rehearse on a copy first: never migrate a production database with this branch directly.
+The standalone tool odoo-upgrade-rehearse automates a rehearsal on a neutralised copy.
+
 <!-- /!\ do not modify below this line -->
 
 <!-- prettier-ignore-start -->
