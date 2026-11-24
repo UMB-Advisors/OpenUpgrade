@@ -50,15 +50,17 @@ assembled the test tree; they carry no code of their own apart from conflict res
   Symbols names in `onboarding.onboarding.step.done_icon` where 19.0 stored `fa-*`
   classes. kevin3274's kh2u branch 20.0-ou-add-onboarding (ba88618879e) converts them;
   use that.
-- `purchase_requisition` installs `purchase_alternative` when 19.0 used alternatives
-  (the setting was on, or alternatives exist). Users added to the group directly, from
-  the technical groups list, while the setting was off and no alternative exists do not
-  trigger the install; they lose the Alternatives tab until `purchase_alternative` is
-  installed from the settings.
 - `sale_timesheet` gives the five timesheet billing types in saved filters their 20.0
   keys (`billable_time` -> `04_billable_time`, ...). The four generic 19.0 types
   (`timesheet_revenues`, `service_revenues`, `other_revenues`, `other_costs`) have no
   single 20.0 key and are left as they are.
+- Saved exports of a sub-field of a renamed field (`timesheet_invoice_id/name`,
+  `plan_to_change_car/...`) keep the old name: `openupgradelib`'s
+  `rename_field_references` renames whole export fields only.
+- `crm_livechat`: a 'Create Lead & Forward' step that shares its sequence with an
+  earlier step shown on the same answers was never reached in 19.0. Its new 'Forward
+  to Operator' step gets the next sequence, so 20.0 reaches it (without a lead) after
+  that earlier step.
 - The base and mail scripts are older than the current heads of #6068 and #6087. Compare
   them with the PRs before relying on them.
 
