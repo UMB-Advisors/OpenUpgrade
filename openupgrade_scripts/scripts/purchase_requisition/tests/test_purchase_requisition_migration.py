@@ -1,3 +1,6 @@
+import importlib.util
+import os
+
 from odoo.tests import TransactionCase, tagged
 
 from odoo.addons.openupgrade_framework import openupgrade_test
@@ -39,3 +42,36 @@ class TestPurchaseRequisitionMigration(TransactionCase):
                 raise_if_not_found=False,
             )
         )
+
+    def test_purchase_alternative_direct_member(self):
+        """a user in the v19 group directly, with the setting off and no
+        alternative RFQ, also gets purchase_alternative installed. The demo
+        database has alternatives, so the pre-migration check runs here on an
+        empty purchase_order_group (a temporary table that hides the real one)"""
+        path = os.path.join(
+            os.path.dirname(__file__), os.pardir, "20.0.0.1", "pre-migration.py"
+        )
+        spec = importlib.util.spec_from_file_location("ou_pr_pre", path)
+        script = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(script)
+        group = self.env["res.groups"].create({"name": "OU v19 alternatives"})
+        self.env["ir.model.data"].create(
+            {
+                "module": "purchase_requisition",
+                "name": "group_purchase_alternatives",
+                "model": "res.groups",
+                "res_id": group.id,
+            }
+        )
+        self.env.ref("base.user_demo").group_ids = [(4, group.id)]
+        self.env.flush_all()
+        self.env.cr.execute("CREATE TEMP TABLE purchase_order_group (id int)")
+        self.env.cr.execute(
+            "UPDATE ir_module_module SET state = 'uninstalled'"
+            " WHERE name = 'purchase_alternative'"
+        )
+        script._purchase_alternative(self.env)
+        self.env.cr.execute(
+            "SELECT state FROM ir_module_module WHERE name = 'purchase_alternative'"
+        )
+        self.assertEqual(self.env.cr.fetchone()[0], "to install")

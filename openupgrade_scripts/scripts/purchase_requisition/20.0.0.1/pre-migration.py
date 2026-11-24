@@ -8,17 +8,24 @@ def _purchase_alternative(env):
     """Alternative RFQs (purchase.order.group) move to the new module
     purchase_alternative, which v20 installs from the Purchase settings and not
     automatically. Install it when v19 used them: the 'Purchase Alternatives'
-    setting was on, or alternatives exist. Its install takes the model and the
-    fields"""
+    setting was on, a user was in its group directly, or alternatives exist.
+    Its install takes the model and the fields"""
     env.cr.execute(
         """
         SELECT 1 FROM purchase_order_group
         UNION ALL
-        SELECT 1 FROM res_groups_implied_rel rel
-        JOIN ir_model_data imd ON imd.res_id = rel.hid
-            AND imd.model = 'res.groups'
+        SELECT 1 FROM ir_model_data imd
+        WHERE imd.model = 'res.groups'
             AND imd.module = 'purchase_requisition'
             AND imd.name = 'group_purchase_alternatives'
+            AND (
+                EXISTS (
+                    SELECT FROM res_groups_implied_rel rel WHERE rel.hid = imd.res_id
+                )
+                OR EXISTS (
+                    SELECT FROM res_groups_users_rel rel WHERE rel.gid = imd.res_id
+                )
+            )
         LIMIT 1
         """
     )
