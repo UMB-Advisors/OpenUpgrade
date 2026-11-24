@@ -28,8 +28,22 @@ class TestCrmLivechatMigration(TransactionCase):
             lead_step.crm_team_id, self.env.ref("sales_team.team_sales_department")
         )
         self.assertIn("Creating your lead", str(lead_step.message))
+        # the bot runs the steps in this order: the forward is not skipped
+        self.assertEqual(lead_step._fetch_next_step(yes), forward_step)
+        self.assertEqual(forward_step._fetch_next_step(yes), steps[4])
         self.assertFalse(
             self.env["chatbot.script.step"].search_count(
                 [("step_type", "=", "create_lead_and_forward")]
             )
         )
+
+    def test_create_lead_and_forward_last(self):
+        """a script ending on the step now ends on a forward"""
+        script = self.env["chatbot.script"].search(
+            [("title", "=", "OU lead and forward last")]
+        )
+        steps = script.script_step_ids.sorted(lambda s: (s.sequence, s.id))
+        self.assertEqual(
+            steps.mapped("step_type"), ["text", "create_lead", "forward_operator"]
+        )
+        self.assertEqual(steps[1]._fetch_next_step(steps.answer_ids), steps[2])

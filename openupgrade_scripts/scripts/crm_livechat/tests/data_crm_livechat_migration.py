@@ -41,4 +41,22 @@ Step.create(
         "step_type": "text",
     }
 )
+# a script that ends on a 'Create Lead & Forward' step
+last = env["chatbot.script"].create({"title": "OU lead and forward last"})
+Step.create(
+    [
+        {
+            "chatbot_script_id": last.id,
+            "sequence": 1,
+            "message": "Hi",
+            "step_type": "text",
+        },
+        {
+            "chatbot_script_id": last.id,
+            "sequence": 2,
+            "message": "Creating your lead",
+            "step_type": "create_lead_and_forward",
+        },
+    ]
+)
 env.cr.commit()

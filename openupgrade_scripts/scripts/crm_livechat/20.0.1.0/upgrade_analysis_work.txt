@@ -4,7 +4,8 @@ crm_livechat / chatbot.script.step      / step_type (False)             : select
 
 # DONE: pre-migration: 'Create Lead & Forward' steps become 'Create Lead' (the v19
 # value is kept in a legacy column); post-migration: a 'Forward to Operator' step
-# right after each, on the same triggering answers and operator expertise. v20 forwards
+# right after each (the next sequence: the bot moves to the first step with a greater
+# sequence), on the same triggering answers and operator expertise. v20 forwards
 # to any available operator, v19 picked one of the lead's sales team and assigned
 # them the lead
 
