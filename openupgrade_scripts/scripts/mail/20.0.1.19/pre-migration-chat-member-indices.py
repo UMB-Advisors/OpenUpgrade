@@ -14,6 +14,11 @@ def fill_chat_member_indices(env):
     the most recently active one, so no message is lost. They are not turned into
     groups: in v20 any member of a group can invite others, who would then read the
     private history. A chat without members becomes a group: nobody can invite there.
+
+    Messages, attachments and followers of a merged-away chat move to the kept one, but
+    its member rows are dropped, so their per-member state is lost: the last seen and
+    fetched message, mute and notification settings, and pin state. The kept chat's
+    member rows keep theirs.
     """
     openupgrade.add_columns(env, [("discuss.channel", "member_indices", "char")])
     openupgrade.logged_query(
@@ -56,7 +61,10 @@ def fill_chat_member_indices(env):
             (tuple(i for (ids,) in duplicates for i in ids[1:]),),
         )
     # mail's ir.model.fields rows get relation_model_field only when mail loads, so
-    # let get_many2one_references() list mail.message and co. the v19 way
+    # let get_many2one_references() list mail.message and co. the v19 way. This sets
+    # openupgradelib's module-wide version_info for the duration of the merge only; it
+    # goes once get_many2one_references() handles this case on 20.0 (to be reported to
+    # openupgradelib, together with the NULL model id column merge_models trips on)
     version_info = openupgrade.version_info
     openupgrade.version_info = (19,)
     try:
