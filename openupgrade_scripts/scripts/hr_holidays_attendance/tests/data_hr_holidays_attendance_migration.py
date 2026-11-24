@@ -59,4 +59,74 @@ lines.write({"compensable_as_leave": True, "status": "approved", "manual_duratio
 lines[:1].write({"manual_duration": -2.0})
 balance = debtor._get_deductible_employee_overtime()[debtor]
 assert balance == -2.0, balance
+
+# a zero balance: approved compensable overtime of 0 hours
+zero = env["hr.employee"].create({"name": "OU HLA Zero", "tz": "UTC"})
+zero.version_id.write(
+    {
+        "ruleset_id": env.ref("hr_attendance.hr_attendance_default_ruleset").id,
+        "date_version": "2026-09-01",
+    }
+)
+env["hr.attendance"].create(
+    {
+        "employee_id": zero.id,
+        "check_in": "2026-10-05 07:00:00",
+        "check_out": "2026-10-05 18:00:00",
+    }
+)
+lines = env["hr.attendance.overtime.line"].search([("employee_id", "=", zero.id)])
+lines.write({"compensable_as_leave": True, "status": "approved", "manual_duration": 0})
+balance = zero._get_deductible_employee_overtime()[zero]
+assert balance == 0.0, balance
+
+# employees owing 1 hour with no approved overtime line: the leave was taken against
+# 1 extra hour, whose line was refused afterwards. The first leaves a type that is
+# not the overtime type, the second one of the overtime type itself.
+other_type = env["hr.leave.type"].create(
+    {
+        "name": "OU HLA other deductible",
+        "requires_allocation": False,
+        "overtime_deductible": True,
+        "request_unit": "hour",
+        "sequence": 999,
+    }
+)
+for name, leave_type in (
+    ("OU HLA Owing Other", other_type),
+    ("OU HLA Owing Extra", extra_hours),
+):
+    owing = env["hr.employee"].create({"name": name, "tz": "UTC"})
+    owing.version_id.write(
+        {
+            "ruleset_id": env.ref("hr_attendance.hr_attendance_default_ruleset").id,
+            "date_version": "2026-09-01",
+        }
+    )
+    env["hr.attendance"].create(
+        {
+            "employee_id": owing.id,
+            "check_in": "2026-10-05 07:00:00",
+            "check_out": "2026-10-05 18:00:00",
+        }
+    )
+    lines = env["hr.attendance.overtime.line"].search([("employee_id", "=", owing.id)])
+    lines.write(
+        {"compensable_as_leave": True, "status": "approved", "manual_duration": 0}
+    )
+    lines[:1].write({"manual_duration": 1.0})
+    env["hr.leave"].with_context(leave_skip_state_check=True).create(
+        {
+            "name": "OU HLA owed leave",
+            "employee_id": owing.id,
+            "holiday_status_id": leave_type.id,
+            "request_date_from": "2026-10-12",
+            "request_date_to": "2026-10-12",
+            "request_hour_from": 9.0,
+            "request_hour_to": 10.0,
+        }
+    )
+    lines.write({"status": "refused"})
+    balance = owing._get_deductible_employee_overtime()[owing]
+    assert balance == -1.0, balance
 env.cr.commit()

@@ -55,6 +55,56 @@ class TestHrHolidaysAttendanceMigration(TransactionCase):
         self.env["hr.attendance"].search([("employee_id", "=", employee.id)]).unlink()
         self.assertAlmostEqual(allocation.number_of_hours, 0.0)
 
+    def test_zero_balance(self):
+        """Test that a balance of zero is kept as an allocation, to reverse against"""
+        employee = self.env["hr.employee"].search([("name", "=", "OU HLA Zero")])
+        allocation = self.env["hr.leave.allocation"].search(
+            [("employee_id", "=", employee.id)]
+        )
+        self.assertRecordValues(
+            allocation,
+            [
+                {
+                    "work_entry_type_id": self.env.ref(
+                        "hr_holidays.holiday_status_extra_hours"
+                    ).id,
+                    "state": "validate",
+                    "date_to": False,
+                }
+            ],
+        )
+        self.assertAlmostEqual(allocation.number_of_hours, 0.0)
+
+    def test_debt_without_overtime_line(self):
+        """Test that hours owed through leaves alone, with no approved overtime line,
+        are kept as a negative allocation, not lost"""
+        extra_hours = self.env.ref("hr_holidays.holiday_status_extra_hours")
+        employee = self.env["hr.employee"].search([("name", "=", "OU HLA Owing Other")])
+        allocation = self.env["hr.leave.allocation"].search(
+            [("employee_id", "=", employee.id)]
+        )
+        self.assertRecordValues(
+            allocation,
+            [
+                {
+                    "work_entry_type_id": extra_hours.id,
+                    "state": "validate",
+                    "date_to": False,
+                }
+            ],
+        )
+        self.assertAlmostEqual(allocation.number_of_hours, -1.0)
+
+    def test_debt_of_overtime_type_leave(self):
+        """Test that an employee whose only 19.0 trace is a leave of the overtime type
+        has an allocation to take that leave from"""
+        employee = self.env["hr.employee"].search([("name", "=", "OU HLA Owing Extra")])
+        allocation = self.env["hr.leave.allocation"].search(
+            [("employee_id", "=", employee.id)]
+        )
+        self.assertEqual(len(allocation), 1)
+        self.assertAlmostEqual(allocation.number_of_hours, 0.0)
+
     def test_attendance_correction(self):
         """Test that correcting an attendance credits its new overtime in place of
         what it banked in 19.0, not on top of it"""
@@ -65,6 +115,12 @@ class TestHrHolidaysAttendanceMigration(TransactionCase):
         attendance = self.env["hr.attendance"].search(
             [("employee_id", "=", employee.id)]
         )
+        hours_per_day = allocation._get_employee_hours_per_day()
+        log_model = self.env["hr.time.rule.allocation.log"]
+        # the 19.0 overtime of 2 hours is logged, in days of the allocation
+        logs = log_model.search([("allocation_id", "=", allocation.id)])
+        self.assertEqual(len(logs), 1)
+        self.assertAlmostEqual(logs.days, 2.0 / hours_per_day)
         # the default time rule credits attendances of the generic type
         attendance.with_context(skip_time_rules=True).write(
             {
@@ -74,11 +130,12 @@ class TestHrHolidaysAttendanceMigration(TransactionCase):
             }
         )
         attendance.write({"check_out": "2026-10-05 19:00:00"})
-        logs = self.env["hr.time.rule.allocation.log"].search(
-            [("allocation_id", "=", allocation.id)]
-        )
-        self.assertTrue(logs)
-        self.assertAlmostEqual(allocation.number_of_days, sum(logs.mapped("days")))
+        # 7:00 to 19:00 is 3 extra hours: the 2 banked are taken back, not kept
+        logs = log_model.search([("allocation_id", "=", allocation.id)])
+        self.assertEqual(len(logs), 1)
+        self.assertAlmostEqual(logs.days, 3.0 / hours_per_day)
+        self.assertAlmostEqual(allocation.number_of_days, 3.0 / hours_per_day)
+        self.assertAlmostEqual(allocation.number_of_hours, 3.0)
 
     def test_time_rule(self):
         """Test that the default time rule credits overtime to the overtime type"""

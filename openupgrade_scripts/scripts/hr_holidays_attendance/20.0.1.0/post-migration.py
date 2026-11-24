@@ -17,7 +17,8 @@ def overtime_compensation(env):
     require an allocation.
 
     The first deductible type (sequence, id) becomes that type: it now requires an
-    allocation, and each employee gets an approved allocation of the compensable
+    allocation, and each employee with a 19.0 balance (overtime lines, deductible
+    allocations or deductible leaves) gets an approved allocation of the compensable
     overtime that was not converted into allocations; leaves of that type taken
     from the balance are then taken from the allocation, so that what remains is
     the 19.0 balance, negative included. Each attendance credited is logged as the
@@ -46,32 +47,70 @@ def overtime_compensation(env):
             "the allocations of work entry type %s only",
             type_id,
         )
+    # the 19.0 balance (_get_deductible_employee_overtime) is made of overtime lines,
+    # deductible allocations and deductible leaves, so an employee who owes hours
+    # through the last two alone (no approved line) has a balance too
     cr.execute(
         """
-        SELECT line.employee_id, sum(line.manual_duration)
+        WITH employees AS (
+            SELECT line.employee_id FROM hr_attendance_overtime_line line
+            WHERE line.compensable_as_leave AND line.status = 'approved'
+            UNION
+            SELECT alloc.employee_id FROM hr_leave_allocation alloc
+            JOIN hr_leave_type lt ON lt.id = alloc.holiday_status_id
+            WHERE lt.overtime_deductible
+                AND alloc.state IN ('confirm', 'validate', 'validate1')
+            UNION
+            SELECT leave.employee_id FROM hr_leave leave
+            JOIN hr_leave_type lt ON lt.id = leave.holiday_status_id
+            WHERE lt.overtime_deductible AND NOT lt.requires_allocation
+                AND leave.state NOT IN ('refuse', 'cancel')
+        )
+        SELECT emp.employee_id,
+            COALESCE((
+                SELECT sum(line.manual_duration)
+                FROM hr_attendance_overtime_line line
+                WHERE line.employee_id = emp.employee_id
+                    AND line.compensable_as_leave AND line.status = 'approved'
+            ), 0)
             - COALESCE((
                 SELECT sum(alloc.number_of_hours_display)
                 FROM hr_leave_allocation alloc
                 JOIN hr_leave_type lt ON lt.id = alloc.holiday_status_id
-                WHERE alloc.employee_id = line.employee_id AND lt.overtime_deductible
+                WHERE alloc.employee_id = emp.employee_id AND lt.overtime_deductible
                     AND alloc.state IN ('confirm', 'validate', 'validate1')
             ), 0)
             - COALESCE((
                 SELECT sum(leave.number_of_hours)
                 FROM hr_leave leave
                 JOIN hr_leave_type lt ON lt.id = leave.holiday_status_id
-                WHERE leave.employee_id = line.employee_id AND lt.overtime_deductible
+                WHERE leave.employee_id = emp.employee_id AND lt.overtime_deductible
                     AND NOT lt.requires_allocation AND lt.id != %(lt)s
                     AND leave.state NOT IN ('refuse', 'cancel')
             ), 0),
-            LEAST(min(line.date), (
-                SELECT min(leave.request_date_from) FROM hr_leave leave
-                WHERE leave.employee_id = line.employee_id
-                    AND leave.holiday_status_id = %(lt)s
-            ))
-        FROM hr_attendance_overtime_line line
-        WHERE line.compensable_as_leave AND line.status = 'approved'
-        GROUP BY line.employee_id
+            LEAST(
+                (
+                    SELECT min(line.date) FROM hr_attendance_overtime_line line
+                    WHERE line.employee_id = emp.employee_id
+                        AND line.compensable_as_leave AND line.status = 'approved'
+                ),
+                (
+                    SELECT min(alloc.date_from) FROM hr_leave_allocation alloc
+                    JOIN hr_leave_type lt ON lt.id = alloc.holiday_status_id
+                    WHERE alloc.employee_id = emp.employee_id AND lt.overtime_deductible
+                        AND alloc.state IN ('confirm', 'validate', 'validate1')
+                ),
+                (
+                    SELECT min(leave.request_date_from) FROM hr_leave leave
+                    JOIN hr_leave_type lt ON lt.id = leave.holiday_status_id
+                    WHERE leave.employee_id = emp.employee_id
+                        AND (lt.id = %(lt)s OR (
+                            lt.overtime_deductible AND NOT lt.requires_allocation))
+                        AND leave.state NOT IN ('refuse', 'cancel')
+                )
+            )
+        FROM employees emp
+        WHERE emp.employee_id IS NOT NULL
         """,
         {"lt": leave_type_id},
     )
