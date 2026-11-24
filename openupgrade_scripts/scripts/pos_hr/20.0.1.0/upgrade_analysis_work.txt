@@ -1,0 +1,28 @@
+---Models in module 'pos_hr'---
+---Fields in module 'pos_hr'---
+pos_hr       / pos.config               / advanced_employee_ids (many2many): DEL relation: hr.employee
+pos_hr       / pos.config               / basic_employee_ids (many2many): DEL relation: hr.employee
+pos_hr       / pos.config               / cashier_employee_ids (many2many): NEW relation: hr.employee
+pos_hr       / pos.config               / manager_employee_ids (many2many): NEW relation: hr.employee
+pos_hr       / pos.config               / minimal_employee_ids (many2many): DEL relation: hr.employee
+pos_hr       / pos.config               / restrictive_employee_ids (many2many): NEW relation: hr.employee
+pos_hr       / pos.config               / supervised_employee_ids (many2many): NEW relation: hr.employee
+
+# DONE: post-migration: advanced becomes manager, minimal (minus managers)
+# restrictive, basic (minus managers and restrictive) cashier. 19.0 lets every
+# active employee of the company log in as cashier when the basic list is empty;
+# 20.0 only lets listed employees in, so on registers using employees those are
+# listed as cashier. 20.0 restrictive is the nearest to 19.0 minimal: both sell
+# and take payments but cannot refund (19.0 minimal only lost negative
+# quantities, 20.0 restrictive also cannot discount, split or cancel orders).
+# supervised (payments approved by a higher level) is new and stays empty
+
+pos_hr       / pos.session              / logged_employee_ids (many2many): NEW relation: hr.employee, isfunction: function, stored
+
+# NOTHING TO DO: computed by the ORM
+
+---XML records in module 'pos_hr'---
+NEW ir.ui.view: pos_hr.view_pos_config_kanban_inherit_pos_hr
+NEW ir.ui.view: pos_hr.view_pos_session_form_inherit_pos_hr
+
+# NOTHING TO DO
