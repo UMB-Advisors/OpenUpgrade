@@ -28,6 +28,7 @@ class TestLoyaltyMigration(TransactionCase):
         self.assertEqual(self._card("OU-G3-B").points, 50)
         self.assertEqual(self._card("OU-G3-C").points, 15)
         self.assertEqual(self._card("OU-G3-D").points, 3)
+        self.assertAlmostEqual(self._card("OU-G3-E").points, 1.006)
 
     def test_history_lines(self):
         """combined lines are split, negative amounts swap sides, the dates

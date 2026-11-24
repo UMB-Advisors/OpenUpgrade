@@ -30,6 +30,10 @@ History.create(
     ]
 )
 card_d.points = 3
+# a balance written less than 0.01 over the history, which changes the shown one
+card_e = Card.create({"program_id": loyalty.id, "code": "OU-G3-E"})
+History.create({"card_id": card_e.id, "description": "OU G3 award", "issued": 1.004})
+card_e.points = 1.006
 env.flush_all()
 env.cr.execute(
     "CREATE TABLE ou_g3_loyalty_points AS SELECT id, points FROM loyalty_card"
