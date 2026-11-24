@@ -1,0 +1,74 @@
+---Models in module 'loyalty'---
+---Fields in module 'loyalty'---
+loyalty      / loyalty.card             / points (float)                : not stored anymore
+loyalty      / loyalty.card             / points (float)                : now a function
+
+# DONE: pre-migration: points is computed from loyalty.history in 20.0. Lines that
+# both award and consume points are split, negative amounts move to the other
+# side (both forbidden by the new constraints), and every card whose stored 19.0
+# balance differs from its history (generated coupons, gift cards, manual edits)
+# gets one balancing line
+
+loyalty      / loyalty.card             / program_id (many2one)         : now required
+
+# NOTHING TO DO: every 19.0 creation path sets the program (generate wizard, POS,
+# sale, default from the context). A card without one (import, SQL) keeps the
+# column nullable and the ORM warns "Missing not-null constraint on
+# loyalty.card.program_id": delete or complete such cards
+
+loyalty      / loyalty.card             / website_message_ids (one2many): DEL relation: mail.message
+
+# NOTHING TO DO: not stored
+
+loyalty      / loyalty.history          / _order                        : _order is now 'points_changed_date desc, id desc' ('id desc')
+
+# NOTHING TO DO
+
+loyalty      / loyalty.history          / expiration_date (date)        : NEW
+
+# NOTHING TO DO: 19.0 points do not expire, and the new expire_after of the
+# programs is 0 (no expiry)
+
+loyalty      / loyalty.history          / linked_loyalty_history_id (many2one): NEW relation: loyalty.history
+
+# NOTHING TO DO: consumption lines stay unlinked ("debts" in 20.0), which count in
+# the balance like linked ones and never expire; 20.0 links them to awards by
+# itself (_settle_outstanding_debt) when the card gets new points
+
+loyalty      / loyalty.history          / points_changed_date (datetime): NEW required
+
+# DONE: pre-migration: filled from create_date, otherwise every line is dated at
+# the upgrade
+
+loyalty      / loyalty.program          / expire_after (integer)        : NEW
+loyalty      / loyalty.program          / once_per_user (boolean)       : NEW
+loyalty      / loyalty.program          / partner_ids (many2many)       : NEW relation: res.partner
+
+# NOTHING TO DO: new fields
+
+---XML records in module 'loyalty'---
+NEW ir.access: loyalty.loyalty_history_company_rule
+NEW ir.access: loyalty.sale_loyalty_card_company_rule
+NEW ir.access: loyalty.sale_loyalty_program_company_rule
+NEW ir.access: loyalty.sale_loyalty_reward_company_rule
+NEW ir.access: loyalty.sale_loyalty_rule_company_rule
+DEL ir.model.access: loyalty.access_loyalty_card
+DEL ir.model.access: loyalty.access_loyalty_card_update_balance_user
+DEL ir.model.access: loyalty.access_loyalty_generate_wizard
+DEL ir.model.access: loyalty.access_loyalty_history
+DEL ir.model.access: loyalty.access_loyalty_mail
+DEL ir.model.access: loyalty.access_loyalty_program
+DEL ir.model.access: loyalty.access_loyalty_reward
+DEL ir.model.access: loyalty.access_loyalty_rule
+NEW ir.model.constraint: loyalty.constraint_loyalty_history_issued_and_used_positive
+NEW ir.model.constraint: loyalty.constraint_loyalty_history_issued_or_used
+NEW ir.model.constraint: loyalty.constraint_loyalty_program_check_expire_after
+DEL ir.rule: loyalty.loyalty_history_company_rule (noupdate)
+DEL ir.rule: loyalty.sale_loyalty_card_company_rule (noupdate)
+DEL ir.rule: loyalty.sale_loyalty_program_company_rule (noupdate)
+DEL ir.rule: loyalty.sale_loyalty_reward_company_rule (noupdate)
+DEL ir.rule: loyalty.sale_loyalty_rule_company_rule (noupdate)
+
+# NOTHING TO DO: ir.model.access and ir.rule became ir.access, handled in base.
+# The new constraints are created by the ORM once the history lines comply
+# (pre-migration)
