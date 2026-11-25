@@ -1,0 +1,24 @@
+---Models in module 'link_tracker'---
+---Fields in module 'link_tracker'---
+link_tracker / link.tracker             / utm_reference (reference)     : NEW
+
+# DONE: post-migration fills it from mass_mailing_id where mass_mailing is installed, as v20 mailings write it; without it clicks on mails sent in v19 attribute no order or lead to the mailing
+
+---XML records in module 'link_tracker'---
+NEW ir.access: link_tracker.access_link_tracker_click_system
+NEW ir.access: link_tracker.access_link_tracker_click_user
+NEW ir.access: link_tracker.access_link_tracker_code_system
+NEW ir.access: link_tracker.access_link_tracker_code_user
+NEW ir.access: link_tracker.access_link_tracker_system
+NEW ir.access: link_tracker.access_link_tracker_user
+DEL ir.model.access: link_tracker.access_link_tracker_click_public
+DEL ir.model.access: link_tracker.access_link_tracker_click_system
+DEL ir.model.access: link_tracker.access_link_tracker_click_user
+DEL ir.model.access: link_tracker.access_link_tracker_code_public
+DEL ir.model.access: link_tracker.access_link_tracker_code_system
+DEL ir.model.access: link_tracker.access_link_tracker_code_user
+DEL ir.model.access: link_tracker.access_link_tracker_public
+DEL ir.model.access: link_tracker.access_link_tracker_system
+DEL ir.model.access: link_tracker.access_link_tracker_user
+
+# NOTHING TO DO: handled in base
