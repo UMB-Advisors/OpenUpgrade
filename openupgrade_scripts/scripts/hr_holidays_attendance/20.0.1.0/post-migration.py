@@ -105,7 +105,11 @@ def overtime_compensation(env):
                         AND alloc.state IN ('confirm', 'validate', 'validate1')
                 ),
                 (
-                    SELECT min(leave.request_date_from) FROM hr_leave leave
+                    -- a leave counts from its UTC start too: for an employee east of
+                    -- UTC that is the day before its local request date, and 20.0
+                    -- skips an allocation that starts after the UTC end of the leave
+                    SELECT min(LEAST(leave.request_date_from, leave.date_from::date))
+                    FROM hr_leave leave
                     JOIN hr_leave_type lt ON lt.id = leave.holiday_status_id
                     WHERE leave.employee_id = emp.employee_id
                         AND (lt.id = %(lt)s OR (

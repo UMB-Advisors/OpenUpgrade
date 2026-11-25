@@ -115,6 +115,28 @@ class TestHrHolidaysAttendanceMigration(TransactionCase):
         self.assertAlmostEqual(allocation.number_of_hours, -1.0)
         self.assertTrue(allocation.date_from)
 
+    def test_leave_east_of_utc(self):
+        """Test that a leave starting the day before its request date in UTC (Tokyo,
+        before 09:00) is taken from the allocation in full: 20.0 skips an allocation
+        that starts after the UTC end of the leave, and consumes only what the
+        allocation covers"""
+        extra_hours = self.env.ref("hr_holidays.holiday_status_extra_hours")
+        for name, taken in (
+            ("OU HLA Tokyo Crossing", 2.0),
+            ("OU HLA Tokyo Before", 1.5),
+        ):
+            employee = self.env["hr.employee"].search([("name", "=", name)])
+            allocation = self.env["hr.leave.allocation"].search(
+                [("employee_id", "=", employee.id)]
+            )
+            leave = self.env["hr.leave"].search([("employee_id", "=", employee.id)])
+            self.assertEqual(leave.date_from.date().isoformat(), "2026-10-11", name)
+            self.assertLessEqual(allocation.date_from, leave.date_to.date(), name)
+            self.assertAlmostEqual(allocation.number_of_hours, 3.0)
+            data = extra_hours.get_allocation_data(employee)[employee]
+            remaining = [info["virtual_remaining_leaves"] for _n, info, *_r in data]
+            self.assertEqual(remaining, [3.0 - taken], name)
+
     def test_attendances_with_one_check_in(self):
         """Test that overtime is logged once, on the closed attendance, when two
         attendances share the check in"""

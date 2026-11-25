@@ -166,12 +166,12 @@ leave = (
 )
 lines.write({"status": "refused"})
 env.cr.execute(
-    "UPDATE hr_leave SET request_date_from = NULL WHERE id = %s", (leave.id,)
+    "UPDATE hr_leave SET request_date_from = NULL, date_from = NULL WHERE id = %s",
+    (leave.id,),
 )
 leave.invalidate_recordset()
-assert not leave.request_date_from and leave.number_of_hours == 1.0, (
-    leave.number_of_hours
-)
+assert not leave.request_date_from and not leave.date_from, leave.date_from
+assert leave.number_of_hours == 1.0, leave.number_of_hours
 balance = nodate._get_deductible_employee_overtime()[nodate]
 assert balance == -1.0, balance
 
@@ -195,4 +195,77 @@ env["hr.attendance"].create(
 lines = env["hr.attendance.overtime.line"].search([("employee_id", "=", twin.id)])
 lines.write({"compensable_as_leave": True, "status": "approved", "manual_duration": 0})
 lines[:1].write({"manual_duration": 2.0})
+
+# employees east of UTC, with 3 banked hours dated after the leave they
+# took 2 hours (08:00-10:00, Tokyo) or 1.5 hours (07:00-08:30) from: the leave starts
+# the day before its request date in UTC, so that is when the allocation must start
+tokyo_calendar = env["resource.calendar"].create(
+    {
+        "name": "OU HLA Tokyo calendar",
+        "tz": "Asia/Tokyo",
+        "attendance_ids": [
+            (
+                0,
+                0,
+                {
+                    "name": "Day",
+                    "dayofweek": str(day),
+                    "hour_from": 6.0,
+                    "hour_to": 18.0,
+                },
+            )
+            for day in range(7)
+        ],
+    }
+)
+for name, hour_from, hour_to, taken in (
+    ("OU HLA Tokyo Crossing", 8.0, 10.0, 2.0),
+    ("OU HLA Tokyo Before", 7.0, 8.5, 1.5),
+):
+    tokyo = env["hr.employee"].create({"name": name, "tz": "UTC"})
+    tokyo.version_id.write(
+        {
+            "ruleset_id": env.ref("hr_attendance.hr_attendance_default_ruleset").id,
+            "date_version": "2026-09-01",
+        }
+    )
+    env["hr.attendance"].create(
+        {
+            "employee_id": tokyo.id,
+            "check_in": "2026-10-05 07:00:00",
+            "check_out": "2026-10-05 18:00:00",
+        }
+    )
+    lines = env["hr.attendance.overtime.line"].search([("employee_id", "=", tokyo.id)])
+    lines.write(
+        {"compensable_as_leave": True, "status": "approved", "manual_duration": 0}
+    )
+    lines[:1].write({"manual_duration": 3.0})
+    # the employee works in Tokyo from now on, so the leave is dated there
+    tokyo.write({"tz": "Asia/Tokyo"})
+    tokyo.version_id.write({"resource_calendar_id": tokyo_calendar.id})
+    leave = (
+        env["hr.leave"]
+        .with_context(leave_skip_state_check=True)
+        .create(
+            {
+                "name": "OU HLA Tokyo leave",
+                "employee_id": tokyo.id,
+                "holiday_status_id": extra_hours.id,
+                "request_date_from": "2026-10-12",
+                "request_date_to": "2026-10-12",
+                "request_hour_from": hour_from,
+                "request_hour_to": hour_to,
+            }
+        )
+    )
+    # the overtime is dated after the leave, which is the first date of the debt
+    env.cr.execute(
+        "UPDATE hr_attendance_overtime_line SET date = '2026-10-14' WHERE id IN %s",
+        (tuple(lines.ids),),
+    )
+    assert leave.date_from.date().isoformat() == "2026-10-11", leave.date_from
+    assert leave.number_of_hours == taken, leave.number_of_hours
+    balance = tokyo._get_deductible_employee_overtime()[tokyo]
+    assert balance == 3.0 - taken, balance
 env.cr.commit()
