@@ -1,0 +1,127 @@
+---Models in module 'website_forum'---
+new model forum.post.comment
+
+# DONE: post-migration: see comment_ids
+
+---Fields in module 'website_forum'---
+website_forum / forum.forum              / website_message_ids (one2many): DEL relation: mail.message
+
+# NOTHING TO DO: not stored
+
+website_forum / forum.post               / comment_ids (one2many)        : NEW relation: forum.post.comment
+
+# DONE: post-migration: forum.post is no longer a mail.thread. Its comments, the
+# messages v19 showed on the website (website_message_ids: email, comment and
+# email_outgoing), are copied to forum.post.comment with their date; create_uid,
+# the v20 author, is the user of the message author, else its creator. Only those
+# v19 showed to portal and public users: internal messages and messages with no
+# or an internal subtype (log notes) stay mail.message only, because
+# forum.post.comment is public. The messages stay
+
+website_forum / forum.post               / follower_ids (many2many)      : NEW relation: res.partner
+
+# DONE: post-migration: from the followers of the post
+
+website_forum / forum.post               / message_follower_ids (one2many): DEL relation: mail.followers
+website_forum / forum.post               / message_ids (one2many)        : DEL relation: mail.message
+website_forum / forum.post               / rating_ids (one2many)         : DEL relation: rating.rating
+website_forum / forum.post               / website_message_ids (one2many): DEL relation: mail.message
+
+# NOTHING TO DO: see comment_ids and follower_ids; the messages and followers stay
+
+website_forum / forum.post               / write_date_content (datetime) : NEW
+
+# DONE: post-migration: questions get the date of their last 'Question Edited'
+# message (v19 posted it on a change of title or content); v19 posted 'Answer
+# Edited' on the question, so answers have none
+
+website_forum / forum.post.comment       / body (html)                   : NEW
+website_forum / forum.post.comment       / post_id (many2one)            : NEW relation: forum.post, required
+
+# DONE: see comment_ids
+
+website_forum / forum.tag                / follower_ids (many2many)      : NEW relation: res.partner
+
+# DONE: post-migration: from the followers of the tag
+
+website_forum / forum.tag                / message_follower_ids (one2many): DEL relation: mail.followers
+website_forum / forum.tag                / message_ids (one2many)        : DEL relation: mail.message
+website_forum / forum.tag                / rating_ids (one2many)         : DEL relation: rating.rating
+website_forum / forum.tag                / website_message_ids (one2many): DEL relation: mail.message
+
+# NOTHING TO DO: see follower_ids; the messages and followers stay
+
+---XML records in module 'website_forum'---
+NEW ir.access: website_forum.access_forum_forum_manager
+NEW ir.access: website_forum.access_forum_forum_public
+NEW ir.access: website_forum.access_forum_post_comment_portal
+NEW ir.access: website_forum.access_forum_post_comment_public
+NEW ir.access: website_forum.access_forum_post_comment_user
+NEW ir.access: website_forum.access_forum_post_portal
+NEW ir.access: website_forum.access_forum_post_public
+NEW ir.access: website_forum.access_forum_post_reason_public
+NEW ir.access: website_forum.access_forum_post_reason_website_designer
+NEW ir.access: website_forum.access_forum_post_user
+NEW ir.access: website_forum.access_forum_tag_public
+NEW ir.access: website_forum.access_forum_tag_user
+NEW ir.access: website_forum.website_forum
+NEW ir.access: website_forum.website_forum_create_website_designer
+NEW ir.access: website_forum.website_forum_post
+NEW ir.access: website_forum.website_forum_post_comment
+NEW ir.access: website_forum.website_forum_post_vote_all
+NEW ir.access: website_forum.website_forum_post_vote_own
+NEW ir.access: website_forum.website_forum_post_vote_own_1
+NEW ir.access: website_forum.website_forum_tag
+
+# NOTHING TO DO: ir.model.access and ir.rule became ir.access, handled in base
+
+DEL ir.model.access: website_forum.access_forum_forum_employee
+DEL ir.model.access: website_forum.access_forum_forum_manager
+DEL ir.model.access: website_forum.access_forum_forum_portal
+DEL ir.model.access: website_forum.access_forum_forum_public
+DEL ir.model.access: website_forum.access_forum_post_portal
+DEL ir.model.access: website_forum.access_forum_post_public
+DEL ir.model.access: website_forum.access_forum_post_reason_portal
+DEL ir.model.access: website_forum.access_forum_post_reason_public
+DEL ir.model.access: website_forum.access_forum_post_reason_user
+DEL ir.model.access: website_forum.access_forum_post_user
+DEL ir.model.access: website_forum.access_forum_post_vote_portal
+DEL ir.model.access: website_forum.access_forum_post_vote_user
+DEL ir.model.access: website_forum.access_forum_tag_portal
+DEL ir.model.access: website_forum.access_forum_tag_public
+DEL ir.model.access: website_forum.access_forum_tag_user
+
+# NOTHING TO DO: handled in base
+
+NEW ir.model.constraint: website_forum.constraint_forum_tag_forum_id_posts_count_idx
+
+# NOTHING TO DO: handled by the ORM
+
+DEL ir.rule: website_forum.website_forum_connected (noupdate)
+DEL ir.rule: website_forum.website_forum_connected_post (noupdate)
+DEL ir.rule: website_forum.website_forum_connected_tag (noupdate)
+DEL ir.rule: website_forum.website_forum_create_website_designer (noupdate)
+DEL ir.rule: website_forum.website_forum_post_vote_all (noupdate)
+DEL ir.rule: website_forum.website_forum_post_vote_own (noupdate)
+DEL ir.rule: website_forum.website_forum_private (noupdate)
+DEL ir.rule: website_forum.website_forum_private_post (noupdate)
+DEL ir.rule: website_forum.website_forum_private_tag (noupdate)
+DEL ir.rule: website_forum.website_forum_public (noupdate)
+DEL ir.rule: website_forum.website_forum_public_post (noupdate)
+DEL ir.rule: website_forum.website_forum_public_tag (noupdate)
+
+# NOTHING TO DO: handled in base
+
+NEW ir.ui.view: website_forum.follow_button
+NEW ir.ui.view: website_forum.forum_post_link (noupdate)
+DEL ir.ui.view: website_forum.follow
+
+# NOTHING TO DO: handled by the ORM
+
+NEW mail.message.subtype: website_forum.mt_ask_validation (noupdate)
+NEW mail.message.subtype: website_forum.mt_comment_new (noupdate)
+
+# NOTHING TO DO: new noupdate data, created by the update
+#
+# noupdate_changes.xml: loaded, the notification templates call the new
+# forum_post_link and the noupdate backend views get the v20 icons
