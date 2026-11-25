@@ -1,0 +1,49 @@
+---Models in module 'sale_timesheet'---
+---Fields in module 'sale_timesheet'---
+sale_timesheet / account.analytic.line    / order_id (many2one)           : module is now 'sale' ('sale_timesheet')
+
+# NOTHING TO DO: sale (a dependency) defines it now, as a stored field of its own; the column and its values are kept
+
+sale_timesheet / account.analytic.line    / product_id (False)            : NEW mode: modify, hasdefault: compute
+
+# DONE: pre-migration applies the new compute to existing timesheets that have none: the product of their sales order item
+
+sale_timesheet / account.analytic.line    / so_line (False)               : DEL mode: modify
+
+# NOTHING TO DO: still defined (and stored) in sale
+
+sale_timesheet / account.analytic.line    / timesheet_invoice_id (many2one): DEL relation: account.move
+
+# DONE: pre-migration copies it to sale's new reinvoice_move_id; without it v20 sees invoiced timesheets as not invoiced (editable, invoiced again). Saved filters, groupings and exports are pointed to reinvoice_move_id (rename_field_references)
+
+sale_timesheet / account.analytic.line    / timesheet_invoice_type (selection): DEL selection_keys: ['billable_fixed', 'billable_manual', 'billable_milestones', 'billable_time', 'non_billable', 'other_costs', 'other_revenues', 'service_revenues', 'timesheet_revenues']
+
+# DONE: replaced by sale_project's billable_type, which the ORM computes when sale_project is loaded, before this module's override for timesheets exists (on demo data every timesheet got a generic type such as 30_other_costs); post-migration recomputes billable_type and category_report for lines with a project. Pre-migration points saved filters, groupings and exports to billable_type and gives the five timesheet keys in saved domains their v20 keys (billable_time -> 04_billable_time, ...); the four generic v19 keys have no single v20 key and are left
+
+---XML records in module 'sale_timesheet'---
+NEW ir.access: sale_timesheet.access_project_sale_line_employee_map
+NEW ir.access: sale_timesheet.access_project_sale_line_employee_map_manager
+NEW ir.access: sale_timesheet.account_analytic_line_rule_billing_user
+NEW ir.access: sale_timesheet.account_analytic_line_rule_readonly_user
+
+# NOTHING TO DO: handled in base
+
+DEL ir.model.access: sale_timesheet.access_project_sale_line_employee_map
+DEL ir.model.access: sale_timesheet.access_project_sale_line_employee_map_manager
+
+# NOTHING TO DO: handled in base
+
+NEW ir.ui.view: sale_timesheet.account_analytic_line_view_search
+NEW ir.ui.view: sale_timesheet.hr_timesheet_line_search
+NEW ir.ui.view: sale_timesheet.portal_timesheet_table_with_total_inherit
+NEW ir.ui.view: sale_timesheet.project_project_view_card_inherit_sale_timesheet
+NEW ir.ui.view: sale_timesheet.project_project_view_card_inherit_sale_timesheet_so_button
+NEW ir.ui.view: sale_timesheet.report_timesheet_sale_timesheet
+NEW ir.ui.view: sale_timesheet.view_task_form2_inherit_sale_timesheet
+DEL ir.ui.view: sale_timesheet.project_project_view_kanban_inherit_sale_timesheet
+DEL ir.ui.view: sale_timesheet.project_project_view_kanban_inherit_sale_timesheet_so_button
+DEL ir.ui.view: sale_timesheet.view_hr_timesheet_line_graph_invoice_employee
+
+# NOTHING TO DO
+
+# DONE: post-migration loads noupdate_changes_work.xml: account's two analytic line ir.access records are disabled (v19 sale_timesheet restricted the matching ir.rule to lines without project) and the invoice mail templates get the timesheet report
