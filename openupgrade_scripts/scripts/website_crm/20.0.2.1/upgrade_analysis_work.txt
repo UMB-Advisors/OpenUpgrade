@@ -1,0 +1,12 @@
+---Models in module 'website_crm'---
+---Fields in module 'website_crm'---
+---XML records in module 'website_crm'---
+NEW ir.access: website_crm.access_website_track_salesman
+NEW ir.access: website_crm.access_website_visitor_salesman
+
+# NOTHING TO DO: ir.model.access and ir.rule became ir.access, handled in base
+
+DEL ir.model.access: website_crm.access_website_track_salesman
+DEL ir.model.access: website_crm.access_website_visitor_salesman
+
+# NOTHING TO DO: replaced by the ir.access records above, see base
