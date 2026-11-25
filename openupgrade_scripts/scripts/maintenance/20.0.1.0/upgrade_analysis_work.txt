@@ -1,0 +1,97 @@
+---Models in module 'maintenance'---
+---Fields in module 'maintenance'---
+hr_maintenance / maintenance.equipment    / equipment_assign_to (selection): selection_keys removed: [department, employee]
+maintenance  / maintenance.equipment    / equipment_assign_to (selection): previously in module hr_maintenance
+
+# NOTHING TO DO: the field moves from hr_maintenance, which keeps adding its department and employee keys; stored values are unchanged (see hr_maintenance)
+
+maintenance  / maintenance.equipment    / equipment_req_properties_definition (properties_definition): NEW
+
+# NOTHING TO DO: new properties, empty
+
+maintenance  / maintenance.request      / archive (boolean)             : DEL
+
+# DONE: pre-migration keeps the column under its legacy name; an archived (cancelled) request gets state 'cancelled'
+
+maintenance  / maintenance.request      / email_cc (char)               : DEL
+
+# NOTHING TO DO: mail.thread.cc is no longer inherited; the column is kept by the framework
+
+maintenance  / maintenance.request      / equipment_req_properties (properties): NEW hasdefault: compute
+
+# NOTHING TO DO: new properties, empty
+
+maintenance  / maintenance.request      / instruction_google_slide (char): DEL
+maintenance  / maintenance.request      / instruction_pdf (binary)      : DEL attachment: True
+maintenance  / maintenance.request      / instruction_type (selection)  : DEL selection_keys: ['google_slide', 'pdf', 'text']
+
+# DONE: pre-migration appends a Google Slide link to instruction_text (an http(s) URL as a link, any other value as escaped text) and makes an instruction PDF an ordinary attachment of its request
+
+maintenance  / maintenance.request      / kanban_state (selection)      : DEL required, selection_keys: ['blocked', 'done', 'normal']
+
+# DONE: pre-migration keeps the column under its legacy name and maps it to state (see state)
+
+maintenance  / maintenance.request      / request_date (date)           : DEL
+
+# NOTHING TO DO: pre-migration keeps the column under its legacy name; v20 computes MTTR and the latest failure from schedule_date or create_date
+
+maintenance  / maintenance.request      / state (selection)             : NEW required, selection_keys: ['approved', 'cancelled', 'changes_requested', 'done', 'normal'], hasdefault: default
+
+# DONE: filled in pre-migration before the ORM adds the column: archived -> cancelled, else done stage -> done, else kanban_state blocked -> changes_requested, done -> approved, normal -> normal
+
+maintenance  / maintenance.request      / user_id (many2one)            : DEL relation: res.users
+maintenance  / maintenance.request      / user_ids (many2many)          : NEW relation: res.users, hasdefault: compute
+
+# DONE: pre-migration creates the user_ids table from user_id (kept under its legacy name), so the compute doesn't replace the request's technician
+
+maintenance  / maintenance.stage        / done (boolean)                : DEL
+
+# DONE: pre-migration keeps the column under its legacy name; a request in a done stage gets state 'done'
+
+maintenance  / maintenance.stage        / maintenance_team_ids (many2many): NEW relation: maintenance.team
+
+# NOTHING TO DO: new, empty means the stage is used by every team
+
+---XML records in module 'maintenance'---
+NEW ir.access: maintenance.access_equipment_category_admin_user
+NEW ir.access: maintenance.access_equipment_category_user
+NEW ir.access: maintenance.access_mail_activity_type_equipment_manager
+NEW ir.access: maintenance.access_maintenance_stage_admin_user
+NEW ir.access: maintenance.access_maintenance_stage_user
+NEW ir.access: maintenance.access_maintenance_team_admin_user
+NEW ir.access: maintenance.access_maintenance_team_user
+NEW ir.access: maintenance.equipment_request_rule_admin_user
+NEW ir.access: maintenance.equipment_request_rule_user
+NEW ir.access: maintenance.equipment_rule_admin_user
+NEW ir.access: maintenance.equipment_rule_user
+NEW ir.access: maintenance.maintenance_equipment_category_comp_rule
+NEW ir.access: maintenance.maintenance_equipment_comp_rule
+NEW ir.access: maintenance.maintenance_request_comp_rule
+NEW ir.access: maintenance.maintenance_team_comp_rule
+DEL ir.model.access: maintenance.access_equipment_admin_user
+DEL ir.model.access: maintenance.access_equipment_category_admin_user
+DEL ir.model.access: maintenance.access_equipment_category_user
+DEL ir.model.access: maintenance.access_equipment_user
+DEL ir.model.access: maintenance.access_mail_activity_type_equipment_manager
+DEL ir.model.access: maintenance.access_maintenance_stage_admin_user
+DEL ir.model.access: maintenance.access_maintenance_stage_user
+DEL ir.model.access: maintenance.access_maintenance_system_user
+DEL ir.model.access: maintenance.access_maintenance_team_admin_user
+DEL ir.model.access: maintenance.access_maintenance_team_user
+DEL ir.rule: maintenance.equipment_request_rule_admin_user (noupdate)
+DEL ir.rule: maintenance.equipment_request_rule_user (noupdate)
+DEL ir.rule: maintenance.equipment_rule_admin_user (noupdate)
+DEL ir.rule: maintenance.equipment_rule_user (noupdate)
+DEL ir.rule: maintenance.maintenance_equipment_category_comp_rule (noupdate)
+DEL ir.rule: maintenance.maintenance_equipment_comp_rule (noupdate)
+DEL ir.rule: maintenance.maintenance_request_comp_rule (noupdate)
+DEL ir.rule: maintenance.maintenance_team_comp_rule (noupdate)
+
+# NOTHING TO DO: handled in base
+# NOT DONE: custom ir.rule domains on maintenance.request that use the removed user_id, kanban_state, archive or request_date (or stage_id.done) are not rewritten. base end-migration then can't create their ir.access and creates it inactive, which drops that restriction; review such rules by hand (base posts the list to the admin channel)
+
+DEL ir.ui.menu: maintenance.menu_m_request_calendar
+NEW ir.ui.view: maintenance.hr_equipment_request_view_card
+NEW ir.ui.view: maintenance.hr_equipment_stage_view_form
+
+# NOTHING TO DO
