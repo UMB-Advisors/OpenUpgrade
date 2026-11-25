@@ -1,0 +1,24 @@
+<?xml version='1.0' encoding='utf-8'?>
+<odoo>
+  <!-- created by payment's v20 data during this upgrade; payment_custom's noupdate
+       data is skipped on update, so its configuration is applied here -->
+  <!-- pay on invoice is a new payment option: the upgrade creates its data only and
+       leaves it archived, with its payment method inactive; it can be enabled from
+       the provider form. Unlike the install hook (setup_provider), the upgrade does
+       not activate its method or copy it to the other companies. -->
+  <record id="payment.payment_provider_pay_on_invoice" model="payment.provider">
+    <field name="active" eval="False"/>
+    <field name="code">custom</field>
+    <field name="custom_mode">pay_on_invoice</field>
+    <field name="done_msg" type="html">
+      <p>Your order is confirmed, you will receive your invoice shortly.</p>
+    </field>
+    <field name="is_live">True</field>
+    <field name="redirect_form_view_id" ref="payment.generic_redirect_form"/>
+    <field name="sequence">50</field>
+  </record>
+  <!-- payment_provider_transfer: is_live comes from the v19 state (payment
+       pre-migration), the redirect view and pending_msg are set in post-migration
+       for every wire transfer provider, payment_method_ids is set in payment
+       pre-migration. payment_method_wire_transfer.provider_id: idem. -->
+</odoo>
