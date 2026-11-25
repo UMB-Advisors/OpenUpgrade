@@ -1,0 +1,90 @@
+---Models in module 'purchase_requisition'---
+model purchase.order.group (moved to purchase_alternative)
+
+# DONE: pre-migration: when v19 used alternatives (the setting was on, a user was in
+# the group directly, or purchase.order.group has records), purchase_alternative is set
+# to install; it is not auto_install, without it the alternative RFQs are lost.
+# Installing it moves the xmlids of the model and of its fields
+
+obsolete model purchase.requisition.alternative.warning [transient]
+obsolete model purchase.requisition.create.alternative [transient]
+
+# NOTHING TO DO: transient, purchase.alternative.create in purchase_alternative
+
+---Fields in module 'purchase_requisition'---
+purchase_requisition / purchase.order           / alternative_po_ids (one2many) : module is now 'purchase_alternative' ('purchase_requisition')
+purchase_requisition / purchase.order           / purchase_group_id (many2one)  : module is now 'purchase_alternative' ('purchase_requisition')
+purchase_requisition / purchase.order.group     / _order                        : module is now 'purchase_alternative' ('purchase_requisition')
+purchase_requisition / purchase.order.group     / display_name (char)           : module is now 'purchase_alternative' ('purchase_requisition')
+purchase_requisition / purchase.order.group     / order_ids (one2many)          : module is now 'purchase_alternative' ('purchase_requisition')
+purchase_requisition / purchase.order.line      / company_currency_id (many2one): module is now 'purchase_alternative' ('purchase_requisition')
+purchase_requisition / purchase.order.line      / price_total_cc (float)        : module is now 'purchase_alternative' ('purchase_requisition')
+
+# DONE: see the model, the install of purchase_alternative moves these xmlids
+
+purchase_requisition / purchase.requisition     / website_message_ids (one2many): DEL relation: mail.message
+
+# NOTHING TO DO: not stored
+
+purchase_requisition / purchase.requisition.line / _order                        : _order is now 'sequence, id' ('id')
+
+# NOTHING TO DO: sequence is new, the order stays by id
+
+purchase_requisition / purchase.requisition.line / display_type (selection)      : NEW selection_keys: ['line_note', 'line_section', 'line_subsection'], hasdefault: default
+
+# NOTHING TO DO: new field, v19 lines are product lines
+
+purchase_requisition / purchase.requisition.line / name (text)                   : NEW
+
+# NOTHING TO DO: new field, the description stays in product_description_variants
+
+purchase_requisition / purchase.requisition.line / price_subtotal (float)        : NEW isfunction: function, stored
+
+# NOTHING TO DO: new stored compute, computed by the ORM
+
+purchase_requisition / purchase.requisition.line / product_uom_id (many2one)     : DEL relation: uom.uom
+
+# DONE: pre-migration: renamed to uom_id, which v20 would compute from the product
+
+purchase_requisition / purchase.requisition.line / sequence (integer)            : NEW hasdefault: default
+
+# NOTHING TO DO: new field, default of v20
+
+purchase_requisition / purchase.requisition.line / uom_id (many2one)             : NEW relation: uom.uom, hasdefault: compute
+
+# DONE: see product_uom_id
+
+---XML records in module 'purchase_requisition'---
+NEW ir.access: purchase_requisition.access_purchase_requisition
+NEW ir.access: purchase_requisition.access_purchase_requisition_line_purchase_user
+NEW ir.access: purchase_requisition.purchase_requisition_comp_rule
+NEW ir.access: purchase_requisition.purchase_requisition_line_comp_rule
+
+# NOTHING TO DO: ir.model.access and ir.rule became ir.access, handled in base
+
+DEL ir.model.access: purchase_requisition.access_purchase_requisition
+DEL ir.model.access: purchase_requisition.access_purchase_requisition_alternative_warning
+DEL ir.model.access: purchase_requisition.access_purchase_requisition_create_alternative
+DEL ir.model.access: purchase_requisition.access_purchase_requisition_line_manager
+DEL ir.model.access: purchase_requisition.access_purchase_requisition_line_purchase_user
+DEL ir.model.access: purchase_requisition.access_purchase_requisition_manager
+DEL ir.model.access: purchase_requisition.access_purchase_requisition_purchase_order_group
+
+# NOTHING TO DO: handled in base
+
+DEL ir.rule: purchase_requisition.purchase_requisition_comp_rule (noupdate)
+DEL ir.rule: purchase_requisition.purchase_requisition_line_comp_rule (noupdate)
+
+# NOTHING TO DO: handled in base
+
+DEL ir.ui.view: purchase_requisition.purchase_order_line_compare_tree
+DEL ir.ui.view: purchase_requisition.purchase_requisition_alternative_warning_form
+DEL ir.ui.view: purchase_requisition.purchase_requisition_create_alternative_form
+DEL ir.ui.view: purchase_requisition.res_config_settings_view_form_purchase_requisition
+
+# NOTHING TO DO: handled by the ORM
+
+DEL res.groups: purchase_requisition.group_purchase_alternatives (noupdate)
+
+# DONE: post-migration: deleted, the setting installs purchase_alternative now (see
+# the model)
