@@ -57,10 +57,13 @@ assembled the test tree; they carry no code of their own apart from conflict res
 - Saved exports of a sub-field of a renamed field (`timesheet_invoice_id/name`,
   `plan_to_change_car/...`) keep the old name: `openupgradelib`'s
   `rename_field_references` renames whole export fields only.
-- `crm_livechat`: a 'Create Lead & Forward' step that shares its sequence with an
-  earlier step shown on the same answers was never reached in 19.0. Its new 'Forward to
-  Operator' step gets the next sequence, so 20.0 reaches it (without a lead) after that
-  earlier step.
+- `crm_livechat`: the new 'Forward to Operator' step after a 'Create Lead & Forward'
+  step that shares its sequence with an earlier step is limited to the answers on which
+  19.0 ran the lead step. That cannot be expressed when the earlier step depends on a
+  question that itself follows a step of its own sequence, or when it would take more
+  than 16 forward steps; the migration then logs a WARNING naming the steps, and the
+  forward step may also run after the earlier step. Check those scripts after the
+  upgrade.
 - `pos_hr`: 20.0 has no rescue sessions. A rescue session still open at the upgrade
   becomes an ordinary open session, and its user is not made a cashier for it, as 19.0
   never let them in for being the session's user. Whether such a session can be closed
