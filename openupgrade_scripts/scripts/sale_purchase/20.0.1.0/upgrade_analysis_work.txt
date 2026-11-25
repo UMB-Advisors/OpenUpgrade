@@ -1,0 +1,12 @@
+---Models in module 'sale_purchase'---
+---Fields in module 'sale_purchase'---
+sale_purchase / product.template         / service_to_purchase (boolean) : DEL
+sale_purchase / product.template         / service_tracking (False)      : NEW selection_keys: ['event', 'no', 'partnership', 'subcontract'], mode: modify
+
+# DONE: post-migration: services with service_to_purchase set (company dependent in v19, for any company: the company's jsonb key, else its ir.default fallback as v19 reads it) get service_tracking 'subcontract' and purchase_ok, unless they already create something else on order (a v20 product has one service_tracking); those are logged
+
+---XML records in module 'sale_purchase'---
+NEW ir.ui.view: sale_purchase.product_template_form_view
+DEL ir.ui.view: sale_purchase.product_template_form_view_inherit
+
+# NOTHING TO DO
