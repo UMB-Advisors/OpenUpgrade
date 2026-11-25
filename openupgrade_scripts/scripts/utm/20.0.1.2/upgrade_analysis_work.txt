@@ -1,0 +1,63 @@
+---Models in module 'utm'---
+obsolete model utm.source.mixin [abstract]
+
+# NOTHING TO DO: abstract, no table; the source_id columns of its v19 inheritors stay and belong to their modules
+
+---Fields in module 'utm'---
+---XML records in module 'utm'---
+NEW ir.access: utm.access_utm_campaign_system
+NEW ir.access: utm.access_utm_campaign_user
+NEW ir.access: utm.access_utm_medium_system
+NEW ir.access: utm.access_utm_medium_user
+NEW ir.access: utm.access_utm_source_system
+NEW ir.access: utm.access_utm_source_user
+NEW ir.access: utm.access_utm_stage_system
+NEW ir.access: utm.access_utm_stage_user
+NEW ir.access: utm.access_utm_tag_system
+NEW ir.access: utm.access_utm_tag_user
+DEL ir.model.access: utm.access_utm_campaign_system
+DEL ir.model.access: utm.access_utm_campaign_user
+DEL ir.model.access: utm.access_utm_medium_system
+DEL ir.model.access: utm.access_utm_medium_user
+DEL ir.model.access: utm.access_utm_source_system
+DEL ir.model.access: utm.access_utm_source_user
+DEL ir.model.access: utm.access_utm_stage_system
+DEL ir.model.access: utm.access_utm_stage_user
+DEL ir.model.access: utm.access_utm_tag_system
+DEL ir.model.access: utm.access_utm_tag_user
+
+# NOTHING TO DO: handled in base
+
+NEW utm.medium: utm.utm_medium_messaging (noupdate)
+NEW utm.medium: utm.utm_medium_social_media (noupdate)
+
+# DONE: pre-migration attaches the new xmlid to an existing record of the same name (names are unique), else the module update creates it
+
+DEL utm.medium: utm.utm_medium_banner (noupdate)
+DEL utm.medium: utm.utm_medium_facebook (noupdate)
+DEL utm.medium: utm.utm_medium_google_adwords (noupdate)
+DEL utm.medium: utm.utm_medium_linkedin (noupdate)
+DEL utm.medium: utm.utm_medium_television (noupdate)
+DEL utm.medium: utm.utm_medium_twitter (noupdate)
+
+# DONE: post-migration deletes the ones no record refers to; referenced ones are kept, as the foreign keys to them are ondelete set null and deleting would blank the source/medium of leads, orders and mailings
+
+NEW utm.source: utm.utm_source_google (noupdate)
+NEW utm.source: utm.utm_source_instagram (noupdate)
+
+# DONE: pre-migration attaches the new xmlid to an existing record of the same name (names are unique), else the module update creates it
+
+NEW utm.source: utm.utm_source_livechat [renamed from crm_livechat module] (noupdate)
+
+# DONE: pre-migration renames crm_livechat.utm_source_livechat
+
+NEW utm.source: utm.utm_source_survey (noupdate)
+NEW utm.source: utm.utm_source_youtube (noupdate)
+
+# DONE: pre-migration attaches the new xmlid to an existing record of the same name (names are unique), else the module update creates it
+
+DEL utm.source: utm.utm_source_search_engine (noupdate)
+
+# DONE: post-migration deletes the ones no record refers to; referenced ones are kept, as the foreign keys to them are ondelete set null and deleting would blank the source/medium of leads, orders and mailings
+
+# DONE: post-migration renames utm_source_mailing to 'Mass Mailing' (noupdate_changes.xml) only while it is still v19's 'Lead Recall' and no other source has that name
