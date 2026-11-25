@@ -29,7 +29,9 @@ class TestMailMigrationChatRemoved(TransactionCase):
         super().setUpClass()
         with open(REMOVED_DATA) as removed_data:
             text = removed_data.read()
-        cls.spec = yaml.safe_load(re.search(r"```yaml\n(.*?)```", text, re.S).group(1))
+        cls.spec = yaml.safe_load(
+            re.search(r"```yaml\n(.*?)```", text, re.DOTALL).group(1)
+        )
         cr = cls.env.cr
         cr.execute(SQL("CREATE SCHEMA %s", SQL.identifier(SCHEMA)))
         for table, columns in SOURCE_COLUMNS.items():
