@@ -70,6 +70,10 @@ assembled the test tree; they carry no code of their own apart from conflict res
   in 19.0 reverses its credit using the employee's hours per day at the start of the
   migrated allocation; the 20.0 time rules use the hours per day at each attendance's
   date. The two differ only for employees whose working schedule changed in between.
+- `hr_holidays_attendance`: the hours of a deductible allocation still to approve at the
+  upgrade (to approve, second approval) are taken from the migrated balance, as in 19.0.
+  Refusing that allocation on 20.0 does not give them back, as 20.0 has no overtime
+  balance to restore them to. Approve or refuse such allocations before the upgrade.
 - The base and mail scripts are older than the current heads of #6068 and #6087. Compare
   them with the PRs before relying on them.
 
