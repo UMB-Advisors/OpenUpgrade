@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='utf-8'?>
+<odoo>
+  <!-- v20 payment methods belong to one provider (payment.method#provider_id, required) -->
+  <record id="payment_method_cash_on_delivery" model="payment.method">
+    <field name="provider_id" ref="delivery.payment_provider_cod"/>
+  </record>
+  <!-- not loaded from noupdate_changes.xml for payment_provider_cod:
+       is_published, payment_method_ids, is_live and sequence are user settings;
+       redirect_form_view_id is repointed for every custom provider by the payment_custom migration -->
+</odoo>
