@@ -1,0 +1,26 @@
+---Models in module 'uom'---
+---Fields in module 'uom'---
+---XML records in module 'uom'---
+NEW ir.access: uom.access_uom_uom_manager
+NEW ir.access: uom.access_uom_uom_user
+
+# NOTHING TO DO: handled in base
+
+NEW ir.actions.act_window: uom.uom_uom_action_list
+DEL ir.actions.act_window: uom.product_uom_form_action
+
+# DONE: pre-migration renames uom.product_uom_form_action to uom.uom_uom_action_list (same action, keeps its saved filters)
+
+DEL ir.model.access: uom.access_uom_uom_manager
+DEL ir.model.access: uom.access_uom_uom_user
+
+# NOTHING TO DO: handled in base
+
+NEW ir.ui.view: uom.uom_uom_view_form
+NEW ir.ui.view: uom.uom_uom_view_list
+DEL ir.ui.view: uom.product_uom_form_view
+DEL ir.ui.view: uom.product_uom_tree_view
+
+# DONE: pre-migration renames uom.product_uom_form_view and uom.product_uom_tree_view to uom.uom_uom_view_form and uom.uom_uom_view_list (same views, keeps the views inheriting them)
+
+# DONE: post-migration renames uom.product_uom_ton to 't' as in noupdate_changes.xml, but only while it still has v19's 'Ton'; the file itself is not loaded, which would also rename a unit the user renamed
