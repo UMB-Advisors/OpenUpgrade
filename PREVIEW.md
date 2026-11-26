@@ -80,10 +80,11 @@ assembled the test tree; they carry no code of their own apart from conflict res
 - The base and mail scripts are at the heads #6068 and #6087 had on 2026-11-25
   (5d4cb43c757, d8dd8a088f1). Their production-proven basis was measured at the older
   heads a3077e1e41d and 96f34e8ba90; the fixup commits since then ran on demo data only.
-- `mail`'s end-migration (from #6087) imports `openupgradelib.openupgrade_200`, which no
-  openupgradelib release has yet: it comes with the open pull request
+- The end-migrations of `base` (from #6068) and `mail` (from #6087) import
+  `openupgradelib.openupgrade_200`, which no openupgradelib release has yet: it comes
+  with the open pull request
   [OCA/openupgradelib#481](https://github.com/OCA/openupgradelib/pull/481). Without it
-  the mail upgrade fails at that import.
+  every upgrade stops at the end of `base`.
 
 ## Test basis
 
