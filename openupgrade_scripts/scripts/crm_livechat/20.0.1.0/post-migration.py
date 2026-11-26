@@ -68,9 +68,9 @@ def _forward_alternatives(lead, steps):
     welcome_end = next((s for s in steps if s.step_type != "text"), steps[:0])
     if lead == welcome_end:
         _logger.warning(
-            "Step %s of chatbot script %s follows the welcome steps: no forward step is "
-            "added, as for a fresh chat. A chat restarted in 19.0 ran this step and its "
-            "forward, so a restarted chat loses that handoff",
+            "Step %s of chatbot script %s follows the welcome steps: no forward step "
+            "is added, as for a fresh chat. A chat restarted in 19.0 may have run "
+            "this step and its forward; such a chat loses that handoff",
             lead.id,
             lead.chatbot_script_id.id,
         )
