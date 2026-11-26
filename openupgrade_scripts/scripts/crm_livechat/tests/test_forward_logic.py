@@ -14,8 +14,12 @@ import unittest
 from unittest import mock
 
 try:
+    # Odoo's test runner needs its own TestCase
+    from odoo.tests.case import TestCase
+
     from odoo.addons.openupgrade_framework import openupgrade_test
 except ImportError:  # run without Odoo
+    from unittest import TestCase
 
     def openupgrade_test(cls):
         return cls
@@ -111,13 +115,13 @@ class _Counter:
 
 
 @openupgrade_test
-class TestStub(unittest.TestCase):
+class TestStub(TestCase):
     def test_import_leaves_openupgradelib_alone(self):
         self.assertIsNot(sys.modules.get("openupgradelib"), _STUB)
 
 
 @openupgrade_test
-class TestWelcomeEndingLead(unittest.TestCase):
+class TestWelcomeEndingLead(TestCase):
     def test_lead_after_welcome_gets_no_forward_and_a_warning(self):
         welcome = Step(1, 1, "text", script=7)
         lead = Step(2, 2, "create_lead", script=7)
@@ -148,7 +152,7 @@ class TestWelcomeEndingLead(unittest.TestCase):
 
 
 @openupgrade_test
-class TestCyclicTriggers(unittest.TestCase):
+class TestCyclicTriggers(TestCase):
     def test_trigger_cycle_gives_cannot_tell(self):
         # A is triggered by an answer of B, B by an answer of A
         question_a = Step(
@@ -207,7 +211,7 @@ class TestCyclicTriggers(unittest.TestCase):
 
 
 @openupgrade_test
-class TestAlternativeCap(unittest.TestCase):
+class TestAlternativeCap(TestCase):
     def _lead_with_tied_siblings(self, sibling_count):
         """A lead (sequence 50) tied with earlier siblings (id 10+). Each sibling is
         triggered by one answer of each of two questions, so it has two options and the
