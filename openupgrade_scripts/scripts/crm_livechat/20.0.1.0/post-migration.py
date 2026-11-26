@@ -25,12 +25,14 @@ def _tied_before(step, steps):
     return steps.filtered(lambda s: s.sequence == step.sequence and s.id < step.id)
 
 
-def _unmatched(step, steps):
+def _unmatched(step, steps, path=frozenset()):
     """What makes the bot skip a step for its triggering answers, as the (question,
     answers) choices of which one holds: a question answered with an answer the step
     does not trigger on, or a question that was not asked (its own step is skipped),
     which is told from its own triggers in turn. None when that cannot be told: the
-    question follows an earlier step of its sequence, which skips it too."""
+    question follows an earlier step of its sequence, which skips it too, or the
+    triggers lead back to a step already on the path (a cycle)."""
+    path = path | {step.id}
     options = []
     for question_id, answers in _triggers(step).items():
         question = steps.browse(question_id)
@@ -40,7 +42,9 @@ def _unmatched(step, steps):
         if other:
             options.append((question_id, other))
         if question.triggering_answer_ids:
-            not_asked = _unmatched(question, steps)
+            if question.id in path:
+                return None
+            not_asked = _unmatched(question, steps, path)
             if not_asked is None:
                 return None
             options += not_asked
@@ -63,31 +67,61 @@ def _forward_alternatives(lead, steps):
       choice. They share a sequence, so at most one runs."""
     welcome_end = next((s for s in steps if s.step_type != "text"), steps[:0])
     if lead == welcome_end:
+        _logger.warning(
+            "Step %s of chatbot script %s follows the welcome steps: no forward step is "
+            "added, as for a fresh chat. A chat restarted in 19.0 ran this step and its "
+            "forward, so a restarted chat loses that handoff",
+            lead.id,
+            lead.chatbot_script_id.id,
+        )
         return []
     lead_triggers = _triggers(lead)
-    alternatives = [lead_triggers]
     inexact = []
+    plan = []
     for sibling in _tied_before(lead, steps):
         options = _unmatched(sibling, steps)
         if options is None:
             inexact.append(sibling.id)
-            continue
-        alternatives = [
-            {**alternative, question_id: answers}
-            for alternative in alternatives
-            for question_id, other in options
-            if (answers := alternative.get(question_id, other) & other)
-        ]
-        if not alternatives:
+        else:
+            plan.append(options)
+    # The filter below drops an alternative only when one question appears twice (in
+    # the lead's triggers or in the options of two siblings). When none does, every
+    # combination survives, the combinations are distinct, and their number is the
+    # product of the option counts: the overflow is known before any is built.
+    questions = [q for options in plan for q, _ in options] + list(lead_triggers)
+    overflow = False
+    if len(questions) == len(set(questions)):
+        count = 1
+        for options in plan:
+            count *= len(options)
+        if not count:
             return []
-    unique = {
-        tuple(sorted((q, tuple(sorted(a))) for q, a in alternative.items()))
-        for alternative in alternatives
-    }
-    if len(unique) > MAX_FORWARD_ALTERNATIVES:
+        overflow = count > MAX_FORWARD_ALTERNATIVES
+    if overflow:
         unique = {
             tuple(sorted((q, tuple(sorted(a))) for q, a in lead_triggers.items()))
         }
+    else:
+        alternatives = [lead_triggers]
+        for options in plan:
+            alternatives = [
+                {**alternative, question_id: answers}
+                for alternative in alternatives
+                for question_id, other in options
+                if (answers := alternative.get(question_id, other) & other)
+            ]
+            if not alternatives:
+                return []
+        unique = {
+            tuple(sorted((q, tuple(sorted(a))) for q, a in alternative.items()))
+            for alternative in alternatives
+        }
+        if len(unique) > MAX_FORWARD_ALTERNATIVES:
+            overflow = True
+            unique = {
+                tuple(sorted((q, tuple(sorted(a))) for q, a in lead_triggers.items()))
+            }
+    if overflow:
         inexact.append(-1)
     if inexact:
         _logger.warning(
