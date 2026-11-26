@@ -61,20 +61,22 @@ assembled the test tree; they carry no code of their own apart from conflict res
   step that shares its sequence with an earlier step is limited to the answers on which
   19.0 ran the lead step. That cannot be expressed when the earlier step depends on a
   question that itself follows a step of its own sequence, or when it would take more
-  than 16 forward steps; the migration then logs a WARNING naming the lead step, its
-  script and the earlier steps concerned (the list ends with `-1` when there would be
-  more than 16 forward steps), and the forward step may also run after the earlier step.
+  than 16 forward steps; the migration then logs a WARNING naming the lead step and its
+  script and listing the earlier steps whose triggers cannot be negated; the list ends
+  with `-1` when there would be more than 16 forward steps, so it can be `[-1]` alone
+  and name no earlier step. The forward step may then also run after an earlier step.
   Check those scripts after the upgrade.
 - `pos_hr`: 20.0 has no rescue sessions. A rescue session still open at the upgrade
   becomes an ordinary open session, and its user is not made a cashier for it, as 19.0
   never let them in for being the session's user. Whether such a session can be closed
   on 20.0, and by whom, is untested: close open rescue sessions before the upgrade, or
   check it on a copy.
-- `hr_holidays_attendance`: editing or deleting an attendance whose overtime was banked
-  in 19.0 reverses its credit using the employee's hours per day at the start of the
-  migrated allocation; the 20.0 time rules use the hours per day at each attendance's
-  date. The two differ for employees whose hours per day changed in between, among other
-  cases.
+- `hr_holidays_attendance`: changing the check-in, check-out or employee of an
+  attendance whose overtime was banked in 19.0, setting it back from validated to draft
+  or refusing it, or deleting it, reverses its credit using the employee's hours per day
+  at the start of the migrated allocation; the 20.0 time rules use the hours per day at
+  each attendance's date. The two differ for employees whose hours per day changed in
+  between, among other cases.
 - `hr_holidays_attendance`: the hours of a deductible allocation still to approve at the
   upgrade (to approve, second approval) are taken from the migrated balance, as in 19.0.
   Refusing that allocation on 20.0 does not give them back, as 20.0 has no overtime
@@ -94,13 +96,14 @@ assembled the test tree; they carry no code of their own apart from conflict res
   a `mail.template` whose `body_html` contains `t-esc` or `fa-` in any language and, in
   any language, a value that is neither a well-formed XML document nor a well-formed XML
   fragment (HTML void tags such as `<br>`, entities such as `&nbsp;`, unclosed tags):
-  `migrate_qweb_fields` parses every language value of a selected template as XML, and
-  retries a value that fails once wrapped in a root element. Seen on a 19.0 demo
-  database with 55 modules and French loaded: after the update,
-  `loyalty.mail_template_loyalty_card` has the 20.0 English body (seven `<br>`) and the
-  19.0 French body (one `t-esc`). The pin above does not change that: that 55-module
-  test database still stops in `mail`'s end-migration until #481 (or the `mail` script)
-  handles such values.
+  `migrate_qweb_fields` parses every non-empty language value of a selected template as
+  XML and retries a value with an XML syntax error once wrapped in a root element; a
+  value that fails with another error, such as one with an XML encoding declaration, is
+  not retried and stops it too. Seen on a 19.0 demo database with 55 modules and French
+  loaded: after the update, `loyalty.mail_template_loyalty_card` has the 20.0 English
+  body (seven `<br>`) and the 19.0 French body (one `t-esc`). The pin above does not
+  change that: that 55-module test database still stops in `mail`'s end-migration until
+  #481 (or the `mail` script) handles such values.
 
 ## Test basis
 
