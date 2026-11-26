@@ -73,7 +73,8 @@ assembled the test tree; they carry no code of their own apart from conflict res
 - `hr_holidays_attendance`: editing or deleting an attendance whose overtime was banked
   in 19.0 reverses its credit using the employee's hours per day at the start of the
   migrated allocation; the 20.0 time rules use the hours per day at each attendance's
-  date. The two differ only for employees whose hours per day changed in between.
+  date. The two differ for employees whose hours per day changed in between, among other
+  cases.
 - `hr_holidays_attendance`: the hours of a deductible allocation still to approve at the
   upgrade (to approve, second approval) are taken from the migrated balance, as in 19.0.
   Refusing that allocation on 20.0 does not give them back, as 20.0 has no overtime
