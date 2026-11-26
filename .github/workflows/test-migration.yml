@@ -62,10 +62,13 @@ jobs:
           # cloud_storage_google, needs pin to not pull incompatible cryptography version
           docker exec openupgrade_prev pip install "google-auth<2.48.0"
           # install openupgrade dependencies
+          # openupgradelib is pinned to the head of OCA/openupgradelib#481, which adds the
+          # openupgrade_200 module that the base and mail end-migrations import; go back to
+          # the default branch when #481 is merged
           docker exec openupgrade_current sh -c "
             cd /opt/openupgrade
             oca_install_addons
-            pip install -U git+https://github.com/oca/openupgradelib
+            pip install -U git+https://github.com/oca/openupgradelib@61a43a327569f64c017822a1f7712b6b23519272
           "
       - name: Test data
         run: |

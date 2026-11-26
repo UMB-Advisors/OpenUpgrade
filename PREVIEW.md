@@ -84,14 +84,19 @@ assembled the test tree; they carry no code of their own apart from conflict res
   `openupgradelib.openupgrade_200`, which no openupgradelib release has yet: it comes
   with the open pull request
   [OCA/openupgradelib#481](https://github.com/OCA/openupgradelib/pull/481). Without it
-  every upgrade stops at the end of `base`.
+  every upgrade stops at the end of `base`. This branch's `test-migration` workflow
+  therefore installs openupgradelib at the head of that pull request (commit
+  61a43a327569f64c017822a1f7712b6b23519272) instead of its default branch. The pin is
+  temporary: remove it and install the default branch again once #481 is merged.
 - With that pull request (head 61a43a32756), `mail`'s end-migration stops the upgrade on
   a `mail.template` whose `body_html` contains `t-esc` or `fa-` in any language and, in
   any language, a value that is not well-formed XML (HTML void tags such as `<br>`,
   entities such as `&nbsp;`, unclosed tags): `migrate_qweb_fields` parses every language
   value of a selected template as XML. Seen on a 19.0 demo database with 55 modules and
   French loaded: after the update, `loyalty.mail_template_loyalty_card` has the 20.0
-  English body (seven `<br>`) and the 19.0 French body (one `t-esc`).
+  English body (seven `<br>`) and the 19.0 French body (one `t-esc`). The pin above does
+  not change that: that 55-module test database still stops in `mail`'s end-migration
+  until #481 (or the `mail` script) handles such values.
 
 ## Test basis
 
