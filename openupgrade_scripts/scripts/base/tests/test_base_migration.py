@@ -91,3 +91,11 @@ class TestBaseMigration(TransactionCase):
             {"interactive": False},
         )
         self.assertEqual(auth_info["uid"], user.id)
+
+    def test_bank_account_has_clearing_label(self):
+        """
+        Test that bank accounts have clearing_label_id assigned
+        """
+        self.assertFalse(
+            self.env["res.partner.bank"].search([("clearing_label_id", "=", False)])
+        )

@@ -157,4 +157,15 @@ env["ir.config_parameter"].sudo().set_param(
     "openupgrade_test.base_api_key_rows",
     json.dumps(apikey_rows),
 )
+env["res.device.log"].create(
+    {
+        "session_identifier": "ou20_migration",
+    }
+)
+env["res.partner.bank"].create(
+    {
+        "partner_id": env.ref("base.main_partner").id,
+        "acc_number": "12345",
+    }
+)
 env.cr.commit()
