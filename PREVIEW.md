@@ -62,9 +62,9 @@ assembled the test tree; they carry no code of their own apart from conflict res
   19.0 ran the lead step. That cannot be expressed when the earlier step depends on a
   question that itself follows a step of its own sequence, or when it would take more
   than 16 forward steps; the migration then logs a WARNING naming the lead step, its
-  script and the earlier steps concerned (`-1` instead of the step ids when there would
-  be more than 16 forward steps), and the forward step may also run after the earlier
-  step. Check those scripts after the upgrade.
+  script and the earlier steps concerned (the list ends with `-1` when there would be
+  more than 16 forward steps), and the forward step may also run after the earlier step.
+  Check those scripts after the upgrade.
 - `pos_hr`: 20.0 has no rescue sessions. A rescue session still open at the upgrade
   becomes an ordinary open session, and its user is not made a cashier for it, as 19.0
   never let them in for being the session's user. Whether such a session can be closed
